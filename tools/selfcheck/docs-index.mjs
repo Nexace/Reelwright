@@ -17,7 +17,7 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const walk = (d, ext) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.posix.join(d, e.name), ext) : e.name.endsWith(ext) ? [path.posix.join(d, e.name)] : []);   // posix: Windows would give backslashes
 const cmds = commandNames(ROOT);
 const plug = new Set(fs.readdirSync(path.join(ROOT, "tools/commands")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)));
-const bin = rd("bin/reelwright.mjs");
+const bin = rd("bin/reelwright.mjs") + "\n" + rd("tools/dispatch.mjs");
 
 // ── 1. README commands table ──
 const readme = rd("README.md"), tbl = readme.slice(readme.indexOf("## Every command"), readme.indexOf("\n## ", readme.indexOf("## Every command") + 5));

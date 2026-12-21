@@ -9,8 +9,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { run as dispatch } from "../dispatch.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -37,11 +37,19 @@ export function projectVars(proj) {
 const show = (issues) => issues.forEach((i) => console.error(`  ${i.level === "error" ? "ERROR" : "warn "} ${i.code}: ${i.message}`));
 const fail = (msg) => { console.error(msg); process.exit(1); };
 
-// write <page dir>/kit-vars.js and put the old file back (or remove it) when the process exits
+// write <page dir>/kit-vars.js and put the old file back (or remove it) when the process exits (or when the returned restore runs)
 function writeVarsFile(dir, text, restore = true) {
   const f = path.join(dir, "kit-vars.js"), old = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null;
   fs.writeFileSync(f, text);
-  if (restore) process.once("exit", () => (old === null ? fs.rmSync(f, { force: true }) : fs.writeFileSync(f, old)));
+  if (!restore) return;
+  let done = false;
+  const undo = () => {
+    if (done) return; done = true;
+    process.off("exit", undo);
+    if (old === null) fs.rmSync(f, { force: true }); else fs.writeFileSync(f, old);
+  };
+  process.once("exit", undo);
+  return undo;
 }
 
 // --variables '<json>' / --variables-file <file> on any command: validate, then every page load of this process sees the values
@@ -55,7 +63,7 @@ export function applyVariables(proj, { json, file, strict = false }) {
   const { decls, dir, issues, V } = pv, r = V.resolve(decls, ov, { strict }), all = [...issues, ...r.issues];
   show(all);
   if (all.some((i) => i.level === "error")) fail("variables rejected — nothing rendered");
-  writeVarsFile(dir, V.fileText(decls, r.values));
+  return writeVarsFile(dir, V.fileText(decls, r.values));
 }
 
 // ── rows ────────────────────────────────────────────────────────────────────
@@ -140,17 +148,12 @@ function filmRow({ proj, dir, V, decls, outDir, keep, env }) {
     for (const d of SHARED) if (fs.existsSync(path.join(abs, d))) fs.symlinkSync(path.join(abs, d), path.join(work, d), "junction");
     const wdir = path.join(work, path.relative(abs, path.resolve(dir)));
     fs.writeFileSync(path.join(wdir, "kit-vars.js"), V.fileText(decls, row.values));
-    let log = "";
     try {
-      const code = await new Promise((resolve, reject) => {
-        const c = spawn(process.execPath, [path.join(ROOT, "bin", "reelwright.mjs"), "film", work], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
-        const eat = (b) => { log = (log + b).slice(-4000); };
-        c.stdout.on("data", eat); c.stderr.on("data", eat);
-        signal.addEventListener("abort", () => c.kill("SIGTERM"), { once: true });
-        c.on("error", reject); c.on("close", (n, sig) => resolve(sig ? 1 : n));
-      });
+      // isolate: true keeps concurrent rows isolated by process (env PAGES, cwd, exit, AbortSignal cancellation)
+      const r = await dispatch("film", [work], { root: ROOT, isolate: true, env, signal });
+      const log = (r.stdout + r.stderr).slice(-4000);
       if (signal.aborted) throw new Error("stopped by --fail-fast");
-      if (code !== 0) throw new Error(`film exited ${code}: ${log.trim().split(/\r?\n/).slice(-6).join(" | ")}`);
+      if (r.exit !== 0) throw new Error(`film exited ${r.exit}: ${log.trim().split(/\r?\n/).slice(-6).join(" | ")}`);
       const wout = path.join(work, "out"), mp4 = fs.existsSync(wout) ? fs.readdirSync(wout).filter((f) => f.endsWith(".mp4")) : [];
       if (mp4.length !== 1) throw new Error(`film made ${mp4.length} mp4 files in out/`);
       const stem = mp4[0].replace(/\.mp4$/, ""), made = [];

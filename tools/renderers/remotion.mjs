@@ -24,6 +24,8 @@ import { headlessShell } from "./hyperframes.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 export const TEMPLATE = path.join(ROOT, "templates", "remotion");
+export const framePattern = /^frame_\d{6}\.png$/;
+export const listFrames = (dir) => fs.readdirSync(dir).filter((f) => framePattern.test(f)).sort().map((f) => path.join(dir, f));
 const WIN = process.platform === "win32";
 
 export const NOTICE = `
@@ -172,9 +174,9 @@ export default async function remotion(DIR, P, mode, [a3, a4] = []) {
     fs.rmSync(tmp, { recursive: true, force: true });
     console.log(`${got.length} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   } else if (mode === "encode") {
-    const first = fs.readdirSync(path.join(DIR, "frames")).filter((f) => /^frame_\d{6}\.png$/.test(f)).sort()[0];
+    const first = listFrames(path.join(DIR, "frames"))[0];
     if (!first) { console.error("no frames/ — run frames first"); process.exit(1); }
-    encode(DIR, P, FPS, "frames/frame_%06d.png", Number(first.slice(6, 12)));
+    encode(DIR, P, FPS, "frames/frame_%06d.png", Number(path.basename(first).slice(6, 12)));
   } else {
     console.log("unknown mode", mode); process.exit(1);
   }

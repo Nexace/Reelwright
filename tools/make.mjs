@@ -168,15 +168,16 @@ export function show(P) {
   return L.join("\n");
 }
 
-// run: (args[]) → { status, stdout, stderr }, the existing commands in a child process
-export function create(P, ROOT, run) {
+// run: (args[]) → { status, stdout, stderr } (sync or async), dispatched via tools/dispatch.mjs
+export async function create(P, ROOT, run) {
   const dest = path.join(ROOT, P.dest), argv = P.argv;
   const made = [];
   try {
     for (const a of argv) {
-      const r = run(a);
+      const r = await run(a);
       if (r.stdout) made.push(r.stdout.trimEnd());
-      if (r.status !== 0) throw new Error(`reelwright ${a[0]} failed:\n${(r.stderr || r.stdout).trim()}`);
+      const code = r.status ?? r.exit ?? 1;
+      if (code !== 0) throw new Error(`reelwright ${a[0]} failed:\n${(r.stderr || r.stdout).trim()}`);
     }
     if (!fs.existsSync(path.join(dest, "project.json"))) throw new Error(`${P.dest}/project.json was not created`);
     if (!fs.existsSync(path.join(dest, "AGENTS.md"))) agentFiles(ROOT, dest, P.name);

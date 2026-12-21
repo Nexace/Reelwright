@@ -70,6 +70,9 @@
       "serial": true,
       "s": 18
     },
+    "dispatch": {
+      "s": 4
+    },
     "docs-index": {
       "s": 0.1
     },
@@ -247,6 +250,9 @@
     },
     "render-wiring": {
       "s": 2.7
+    },
+    "renderer-seam": {
+      "s": 0.5
     },
     "rive": {
       "s": 3

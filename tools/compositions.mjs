@@ -39,12 +39,20 @@ export function applyComposition(proj, id) {
   const text = JSON.stringify(merged, null, 2) + "\n";
   fs.writeFileSync(f, text);
   let done = false;
+  const onSig = [];
   const restore = () => {   // runs once, on exit, a signal or an uncaught exception (every one of them ends in process.exit → "exit")
     if (done) return; done = true;
+    process.off("exit", restore);
+    for (const [sig, fn] of onSig) process.off(sig, fn);
     if (fs.existsSync(f) && fs.readFileSync(f, "utf8") !== text) { console.error(`--composition: project.json was rewritten during the run, keeping it; the original (with "compositions") is in ${bak}, merge by hand`); return; }   // the backup is never deleted over a changed file
     fs.copyFileSync(bak, f); fs.rmSync(bak, { force: true });
   };
   process.once("exit", restore);
-  for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.once(sig, () => { restore(); process.exit(code); });
+  for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) {
+    const fn = () => { restore(); process.exit(code); };
+    onSig.push([sig, fn]);
+    process.once(sig, fn);
+  }
+  return restore;
   // shortcut: SIGKILL and a power cut cannot be caught; the backup stays and the next --composition run restores it
 }

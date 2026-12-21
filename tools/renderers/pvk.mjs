@@ -23,6 +23,8 @@ import { hardwareEncode } from "../hw_encode.mjs";
 
 // frames are PNG: a JPEG q94 intermediate would be a second 4:2:0 generation before x264's own, which is what bleeds
 // saturated text and coloured syntax. stills/ stay jpeg (the contact sheet and stills2 --against read them).
+export const framePattern = /^f\d{5}\.png$/;
+export const listFrames = (dir) => fs.readdirSync(dir).filter((f) => framePattern.test(f)).sort().map((f) => path.join(dir, f));
 const SHOT = { type: "png" };
 const SHOT_ALPHA = { type: "png", omitBackground: true };
 const STILL = { type: "jpeg", quality: 94 };
@@ -165,7 +167,7 @@ export default async function pvk(DIR, P, mode, [a3, a4] = []) {
     const name = (f) => path.join(out, "f" + String(f).padStart(5, "0") + "." + EXT);
     fs.mkdirSync(out, { recursive: true });
     // a full render of a film that got shorter: drop the old tail, so frames/ holds exactly this film
-    if (!a3 && !a4) for (const f of fs.readdirSync(out)) if (new RegExp(`^f\\d{5}\\.${EXT}$`).test(f) && Number(f.slice(1, 6)) >= to) fs.rmSync(path.join(out, f));
+    if (!a3 && !a4) for (const f of fs.readdirSync(out)) if (framePattern.test(f) && Number(f.slice(1, 6)) >= to) fs.rmSync(path.join(out, f));
     const t0 = Date.now();
     let done = 0, todo = [];
     // each page takes a contiguous run of the list (frames rendered in order, like a single page would)

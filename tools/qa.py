@@ -40,6 +40,7 @@ D = os.path.join(proj, "frames")
 # ── gates ─────────────────────────────────────────────────────────────────
 Q = P.get("qa", {})
 fails = 0
+warn_items = []
 def gate(name, problems, ok_note=""):
     global fails
     if Q.get(name) is False:
@@ -59,8 +60,13 @@ def skip(name, why):
     print(f"  SKIP  {name}  (project.json qa.{name} = false)" if Q.get(name) is False else f"  SKIP  {name}  ({why})")
 def warn(name, lines):
     if Q.get(name) is not False:
-        for x in lines[:8]: print(f"  WARN  {name}: {x}")
-        if len(lines) > 8: print(f"  WARN  {name}: … {len(lines) - 8} more")
+        for x in lines[:8]:
+            warn_items.append({"check": name, "message": str(x)})
+            print(f"  WARN  {name}: {x}")
+        if len(lines) > 8:
+            msg = f"… {len(lines) - 8} more"
+            warn_items.append({"check": name, "message": msg})
+            print(f"  WARN  {name}: {msg}")
 
 files = sorted(f for f in os.listdir(D) if f.endswith((".jpg", ".png"))) if FULL else []   # pvk: f%05d.png, hyperframes: frame_%06d.png
 prev, diffs, flat, lums = None, [], [], []
@@ -220,6 +226,7 @@ if pg is not None:
     gate("illustrative", pg["illustrative"])
     if Q.get("ai-label") is not False:   # a WARN, never a FAIL
         ai = pg.get("ai", [])
+        if ai: warn_items.append({"check": "ai-label", "message": "; ".join(str(x) for x in ai[:8])})
         print("  WARN  ai-label" if ai else "  PASS  ai-label")
         for x in ai[:8]: print(f"          {x}")
     else:
@@ -305,6 +312,7 @@ if not QUALITY_ONLY:
     gate("shot-shutter", shut)
     if P.get("renderer") == "hyperframes" and any(SHUTTER.search(open(os.path.join(proj, f), encoding="utf-8").read())
                                                   for f in src if os.path.exists(os.path.join(proj, f))):
+        warn_items.append({"check": "shot-shutter", "message": "per-shot shutter is pvk-only; hyperframes uses the project motionBlur"})
         print("  WARN  shot-shutter: per-shot shutter is pvk-only; hyperframes uses the project motionBlur")
 
 # plug-in checks, each a file: tools/checks/<name>.py with KIND = "gate" | "warn" (default "warn") and check(ctx) → problem
@@ -326,7 +334,9 @@ if FULL:
 
     # ── WARN-only checks (kept apart from the gates above; they never touch the exit code) ──
     if pg is not None:
-        if pg.get("warnError"): print(f"  WARN  qa-page: {pg['warnError']}")
+        if pg.get("warnError"):
+            warn_items.append({"check": "qa-page", "message": str(pg["warnError"])})
+            print(f"  WARN  qa-page: {pg['warnError']}")
         warn("overlap", pg.get("overlap", [])); warn("tiny-text", pg.get("tiny", [])); warn("wordy", pg.get("wordy", []))
         # dark: >2 s where the whole frame is near-black (mean relative luminance < 0.005) and no VO line is playing
         vo = pg.get("vo", [])
@@ -341,12 +351,22 @@ if FULL:
                     if t - run > 2: dk.append(f"{run:.2f}–{t:.2f}s near-black, no voiceover")
                     run = None
             warn("dark", dk)
-        except Exception as e: print(f"  WARN  dark: {e}")
+        except Exception as e:
+            warn_items.append({"check": "dark", "message": str(e)})
+            print(f"  WARN  dark: {e}")
 
     for name, kind, lines in plug:
         if kind != "gate": warn(name, lines)
 
     # variety: a WARN line when another film in projects/ looks the same (tools/look.mjs); never fails the build
     r = subprocess.run([NODE, os.path.join(os.path.dirname(__file__), "look.mjs"), proj], capture_output=True, text=True)
-    print(r.stdout.rstrip() or f"  ?     variety  {r.stderr.strip()[-200:]}")
-sys.exit(1 if fails else 0)
+    vline = r.stdout.rstrip() or f"  ?     variety  {r.stderr.strip()[-200:]}"
+    if re.match(r"^\s*WARN\b", vline):
+        warn_items.append({"check": "variety", "message": re.sub(r"^\s*WARN\s+variety\s*", "", vline)})
+    print(vline)
+exit_code = 1 if fails else 0
+result_path = os.environ.get("REELWRIGHT_QA_RESULT")
+if result_path:
+    with open(result_path, "w", encoding="utf-8") as rf:
+        json.dump({"exit": exit_code, "fails": fails, "warnings": len(warn_items), "warnItems": warn_items}, rf)
+sys.exit(exit_code)

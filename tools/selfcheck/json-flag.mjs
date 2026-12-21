@@ -30,7 +30,7 @@ assert.equal(rw("help").status, 0, "help is still exit 0"); assert.equal(rw().st
 
 // the command list the did-you-mean draws on
 const names = commandNames(ROOT); assert.ok(names.length > 50, names.length + " commands");
-const src = fs.readFileSync(path.join(ROOT, "bin", "reelwright.mjs"), "utf8");
+const src = fs.readFileSync(path.join(ROOT, "tools", "dispatch.mjs"), "utf8");
 for (const n of ["new", "qa", "stills", "frames", "film", "all", "sched"]) assert.ok(names.includes(n), n);
 assert.ok(src.includes('"--json"'));
 console.log(`json-flag self-check: --json envelope on any command (${names.length} command names), own-JSON commands unchanged, exit 0/1/2, unknown command exit 2 with did-you-mean`);

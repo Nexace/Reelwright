@@ -83,8 +83,9 @@ export function binPath() {
   return (bin ||= makeBin());
 }
 function makeBin() {
-  let s = fs.readFileSync(BIN, "utf8");
-  const needVars = !s.includes("--variables-file"), needAlias = !s.includes('"stills2"');
+  const disp = path.join(ROOT, "tools", "dispatch.mjs");
+  let s = fs.readFileSync(BIN, "utf8"), d = fs.existsSync(disp) ? fs.readFileSync(disp, "utf8") : "";
+  const needVars = !(s + d).includes("--variables-file"), needAlias = !(s + d).includes('"stills2"');
   if (!needVars && !needAlias) return BIN;
   if (needVars) { assert.ok(s.includes("function isDir(p)")); s = s.replace("function isDir(p)", fs.readFileSync(path.join(ROOT, "tools", "selfcheck", "bin-variables.patch.txt"), "utf8") + "\nfunction isDir(p)"); }
   if (needAlias) { assert.ok(s.includes(CMD_OLD)); s = s.replace(CMD_OLD, CMD_NEW); }

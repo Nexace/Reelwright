@@ -36,7 +36,7 @@ try {
   for (const d of ["vendor", "fonts", "themes", "node_modules", "python", "templates"]) if (fs.existsSync(path.join(ROOT, d))) fs.symlinkSync(path.join(ROOT, d), path.join(tmp, d), "junction");   // junction: Windows needs no symlink privilege for a directory
   for (const d of ["tools", "bin"]) fs.cpSync(path.join(ROOT, d), path.join(tmp, d), { recursive: true });
   fs.copyFileSync(path.join(ROOT, "package.json"), path.join(tmp, "package.json"));
-  const how = applyPatch(tmp, path.join(ROOT, "docs", "plans", "p9-patches", "props-flags.patch"));
+  const how = fs.readFileSync(path.join(ROOT, "tools", "dispatch.mjs"), "utf8").includes("--props-file") ? "already" : applyPatch(tmp, path.join(ROOT, "docs", "plans", "p9-patches", "props-flags.patch"));
   const pj = makeProject(path.join(tmp, "proj")), rw = (...a) => { const r = spawnSync(process.execPath, [path.join(tmp, "bin", "reelwright.mjs"), ...a], { encoding: "utf8", cwd: tmp }); return { status: r.status, out: r.stdout + r.stderr }; };
   const w = (n, o) => { const f = path.join(tmp, n); fs.writeFileSync(f, JSON.stringify(o)); return f; };
   // from variables (no schema file yet)

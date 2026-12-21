@@ -26,6 +26,9 @@ import { copyKit } from "../kit_files.mjs";
 import { shaderPass } from "./shader_pass.mjs";
 import { autoWorkers, supersample } from "../render_opts.mjs";
 
+export const framePattern = /^frame_\d{6}\.png$/;
+export const listFrames = (dir) => fs.readdirSync(dir).filter((f) => framePattern.test(f)).sort().map((f) => path.join(dir, f));
+
 // Playwright ships chromium-NNNN and chromium_headless_shell-NNNN side by side; HyperFrames wants the shell.
 export function headlessShell() {
   const full = chromium.executablePath();
@@ -118,7 +121,7 @@ export default async function hyperframes(DIR, P, mode, [a3, a4] = []) {
     const ck = (f) => cache && keys.get(f) ? path.join(cdir, keys.get(f) + ".png") : null;
     const all = Array.from({ length: to - from }, (_, i) => from + i);
     fs.mkdirSync(fdir, { recursive: true }); if (cache) fs.mkdirSync(cdir, { recursive: true });
-    if (from === 0 && to === total) for (const f of fs.readdirSync(fdir)) if (/^frame_\d{6}\.png$/.test(f) && Number(f.slice(6, 12)) > total) fs.rmSync(path.join(fdir, f));   // a film that got shorter
+    if (from === 0 && to === total) for (const f of fs.readdirSync(fdir)) if (framePattern.test(f) && Number(f.slice(6, 12)) > total) fs.rmSync(path.join(fdir, f));   // a film that got shorter
     const todo = all.filter((f) => !ck(f) || !fs.existsSync(ck(f)));
     if (cache && E.REELWRIGHT_RESUME) console.log(`resume: ${all.length - todo.length} of ${all.length} frames are already done`);
     const runs = runsOf(todo, { gap: cache ? 12 : 0, seg: Number(E.REELWRIGHT_SEGMENT) || (cache ? 240 : Number.MAX_SAFE_INTEGER) }), done = new Set();
@@ -187,7 +190,7 @@ export default async function hyperframes(DIR, P, mode, [a3, a4] = []) {
     if (!HDR && (a3 != null || CACHE)) return framesPartial(a3, a4, CACHE && !MB);   // opt-in: a range, or the content-hash cache (--cache / --resume)
     if (a3 != null) console.log("a frame range needs the HyperFrames SDR path; HDR renders the whole film");
     if (HDR || STREAM) fs.mkdirSync(path.dirname(hdrFile), { recursive: true });
-    if (STREAM) for (const f of fs.readdirSync(path.dirname(streamFile))) if (/^frame_\d{6}\.png$/.test(f)) fs.rmSync(path.join(path.dirname(streamFile), f));   // an earlier disk render: its frames would mislead qa
+    if (STREAM) for (const f of fs.readdirSync(path.dirname(streamFile))) if (framePattern.test(f)) fs.rmSync(path.join(path.dirname(streamFile), f));   // an earlier disk render: its frames would mislead qa
     const fdir = HDR ? hdrFile : STREAM ? streamFile : process.env.REELWRIGHT_FRAMES_DIR || path.join(DIR, "frames"), seq = await hfRender(fdir, FPS, true), n = seq.length;
     // KIT.shader windows (not on the HDR path: that mp4 comes straight from the producer)
     if (!HDR && !STREAM) await shaderPass(path.join(HF, "index.html"), P.width || 1920, P.height || 1080, seq.map((f, i) => ({ t: i / FPS, file: path.join(fdir, f) })), SCALE);

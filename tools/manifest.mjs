@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { launch } from "./browser.mjs";
+import { loadRenderer } from "./render.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PY = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -53,15 +54,13 @@ async function tools() {
     "edge-tts": out1(PY, "-c", "import importlib.metadata as m; print(m.version('edge-tts'))"), hyperframes: hf && hf[1] };
 }
 
-// only the renderer's own frame names (tools/render.mjs contract)
-const FRAME = { pvk: /^f\d{5}\.png$/, hyperframes: /^frame_\d{6}\.png$/, remotion: /^frame_\d{6}\.png$/ };
-const frameFiles = (d, P) => fs.readdirSync(d).filter((f) => FRAME[P.renderer || "pvk"].test(f)).sort().map((f) => path.join(d, f));
 const manifestPath = (DIR, P) => path.join(DIR, (P.out || "out/film.mp4").replace(/(\.mp4)?$/, ".manifest.json"));
 
-export async function writeManifest(DIR, P, FPS) {
+export async function writeManifest(DIR, P, FPS, adapter) {
   const mp4 = path.join(DIR, P.out || "out/film.mp4");
   const probe = (e, s) => Number(out1("ffprobe", "-v", "error", ...s, "-show_entries", e, "-of", "default=nw=1:nk=1", mp4));
-  const frames = frameFiles(path.join(DIR, "frames"), P);
+  const { listFrames } = adapter || await loadRenderer(P);
+  const frames = listFrames(path.join(DIR, "frames"));
   // the mp4's own duration and frame count are for the record: -shortest and AAC packets can trim a frame
   const m = { out: P.out || "out/film.mp4", platform: `${process.platform}-${process.arch}`, renderer: P.renderer || "pvk", fps: FPS,
     blur: process.env.REELWRIGHT_BLUR || null,   // the --blur this build ran with: qa's shot-shutter reads it when qa runs without one
@@ -71,8 +70,11 @@ export async function writeManifest(DIR, P, FPS) {
   console.log("→", manifestPath(DIR, P), `(${Object.keys(m.inputs).length} inputs, ${frames.length} frames)`);
 }
 
-// render(mode, extraArgs) is the renderer; exits 1 on any mismatch
-export async function verify(DIR, P, FPS, render) {
+// renderer is a Seam Adapter ({ render, listFrames }) or a render(mode, extraArgs) function; exits 1 on any mismatch
+export async function verify(DIR, P, FPS, renderer) {
+  const adapter = typeof renderer === "function" ? null : renderer;
+  const render = adapter ? (m, a) => adapter.render(DIR, P, m, a) : renderer;
+  const { listFrames } = adapter || await loadRenderer(P);
   const mf = manifestPath(DIR, P);
   if (!fs.existsSync(mf)) { console.error(`no ${rel(mf)}: run encode first`); process.exit(1); }
   const M = JSON.parse(fs.readFileSync(mf, "utf8")), now = inputs(DIR, P);
@@ -88,7 +90,7 @@ export async function verify(DIR, P, FPS, render) {
   let fail = false;
   try {
     await render("frames", []);
-    const files = frameFiles(tmp, P), hashes = files.map(sha), dur = files.length / FPS;
+    const files = listFrames(tmp), hashes = files.map(sha), dur = files.length / FPS;
     const okDur = files.length === M.output.frames;   // same frame count at the same fps = same video duration
     console.log(`  ${okDur ? "PASS" : "FAIL"}  duration  ${files.length} frames = ${dur.toFixed(3)} s (manifest: ${M.output.frames} frames)`);
     fail = !okDur;
@@ -101,7 +103,7 @@ export async function verify(DIR, P, FPS, render) {
     } else {
       // another OS or Chromium: raster noise is allowed, which takes the original frames to measure
       const orig = path.join(DIR, "frames");
-      const ok = fs.existsSync(orig) && frameFiles(orig, P).map(sha).join() === M.output.frame_sha256.join();
+      const ok = fs.existsSync(orig) && listFrames(orig).map(sha).join() === M.output.frame_sha256.join();
       if (!ok) { fail = true; console.log(`  FAIL  frames  ${diff.length} differ by hash (manifest from ${M.platform}, Chromium ${M.tools.chromium}); put its frames/ beside it to check them within raster noise`); }
       else {
         const r = spawnSync(PY, [path.join(ROOT, ".github", "framediff.py"), orig, tmp], { encoding: "utf8" });

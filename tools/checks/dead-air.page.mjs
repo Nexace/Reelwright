@@ -27,7 +27,7 @@ export default safe("dead-air", async (p, { P } = {}) => {
   const h = await frameHashes(p, ts), at = new Map(ts.map((t, i) => [t, h[i]])), lines = [];
   let run = null;
   const flush = () => { if (run && run.b - run.a >= maxHold - 1e-9) lines.push(`dead-air ${span(run.a, run.b)}: nothing changes for ${(run.b - run.a).toFixed(1)} s`); run = null; };
-  for (let s = 0; s < dur; s++) {
+  for (let s = 0; s < secs; s++) {
     const w = [0, 0.25, 0.5, 0.75, 1].map((q) => at.get(+Math.min(s + q, dur).toFixed(2))).filter(Boolean);
     if (new Set(w).size === 1) { if (!run) run = { a: s, b: s + 1 }; else run.b = s + 1; } else flush();
   }

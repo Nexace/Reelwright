@@ -124,5 +124,5 @@ export function audioBands(file, { fps = 30, bins = 128, sampleRate = 16000, wav
   }
   const step = Math.max(1, Math.round(sampleRate / (fps * wave))), data = [];
   for (let i = 0; i < x.length; i += step) { let p = 0; for (let k = i; k < Math.min(x.length, i + step); k++) if (Math.abs(x[k]) > Math.abs(p)) p = x[k]; data.push(r3(p)); }
-  return { fps, bins, sampleRate, nyquist: sampleRate / 2, frames, level, wave: { rate: fps * wave, data } };
+  return { fps, bins, sampleRate, nyquist: sampleRate / 2, frames, level, wave: { rate: Math.round((sampleRate / step) * 100) / 100, data } };
 }

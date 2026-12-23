@@ -96,7 +96,7 @@ function theme(page) {
   try { eat(fs.readFileSync(path.join(page, "theme.css"), "utf8")); } catch { /* pvk films may have no theme.css */ }
   const get = (k, d = 0) => { const v = vars[k]; if (v == null || d > 8) return undefined;
     const m = /^var\(--kit-([\w-]+)\)$/.exec(v); return m ? get(m[1], d + 1) : v; };
-  const fam = (k) => { const v = get(k); if (!v) return undefined; return (/"([^"]+)"|'([^']+)'/.exec(v) || [])[1] || v.split(",")[0].trim(); };
+  const fam = (k) => { const v = get(k); if (!v) return undefined; const m = /"([^"]+)"|'([^']+)'/.exec(v); return m ? (m[1] || m[2]) : v.split(",")[0].trim(); };
   const t = { bg: get("bg"), ink: get("ink"), accent: get("accent"), accent2: get("accent-2"), muted: get("muted"),
     fontText: fam("font-text"), fontDisplay: fam("font-display") };
   for (const k in t) if (!t[k] || t[k].startsWith("-apple-system")) t[k] = DEFAULT_THEME[k];
@@ -157,8 +157,11 @@ function sources(file, seen = new Set()) {
   seen.add(file);
   const src = fs.readFileSync(file, "utf8");
   for (const m of src.matchAll(/^\s*(?:from\s+\.*([\w.]+)\s+import|import\s+([\w., ]+))/gm))
-    for (const name of (m[1] || m[2]).split(",").map((x) => x.trim().split(/\s+/)[0].split(".")[0]).filter(Boolean))
-      sources(path.join(path.dirname(file), name + ".py"), seen);
+    for (const name of (m[1] || m[2]).split(",").map((x) => x.trim().split(/\s+/)[0]).filter(Boolean)) {
+      const p1 = path.join(path.dirname(file), name.replace(/\./g, "/") + ".py");
+      const p2 = path.join(path.dirname(file), name.split(".")[0] + ".py");
+      sources(fs.existsSync(p1) ? p1 : p2, seen);
+    }
   return seen;
 }
 const walk = (d) => !fs.existsSync(d) ? [] : fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.name !== "__pycache__" && !e.name.endsWith(".pyc"))

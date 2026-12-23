@@ -59,7 +59,8 @@ if (o.import) {
   const ext = path.extname(o.import).toLowerCase();
   const kind = /^\.(png|jpe?g|webp|gif)$/.test(ext) ? "image" : /^\.(mp4|mov|webm|m4v)$/.test(ext) ? "video" : die(`${o.import}: expected an image or video file`);
   const out = outPath() || path.join(ASSETS, path.basename(o.import));
-  if (path.resolve(out) !== path.resolve(o.import)) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(o.import, out); }
+  const sameFile = path.resolve(out) === path.resolve(o.import) || (fs.existsSync(out) && fs.realpathSync(out) === fs.realpathSync(o.import));
+  if (!sameFile) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(o.import, out); }
   record({ file: relFile(out), provider: o.source, kind, note: prompt, date: new Date().toISOString(), sha256: sha(out) });
   console.log(`registered ${relFile(out)} (${o.source}, ${kind}) in assets/gen.json\nlabel it on screen with KIT.aiLabel(el)`);
   process.exit(0);

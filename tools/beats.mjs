@@ -41,7 +41,7 @@ export function beatsFromCSV(text) {
   rows.forEach((r) => {
     const b = { raw: {} };
     col.forEach((h, k) => {
-      const v = r[k] ?? "", fld = FIELD[low[k]];
+      const v = r[k] ?? "", fld = Object.hasOwn(FIELD, low[k]) ? FIELD[low[k]] : undefined;
       if (low[k] === "vo script") texts.push(v);
       else if (fld) b[fld] = fld === "target" || fld === "clip" ? num(v) : v;
       else b.raw[h] = v;

@@ -136,7 +136,7 @@ export default async function pvk(DIR, P, mode, [a3, a4] = []) {
       const r = spawnSync("ffmpeg", ["-y", "-v", "error", "-framerate", "1", "-i", path.join(tmp, `s%02d.${EXT}`),
         "-vf", MB.linear ? linearBlurFilter(MB.samples, { alpha: ALPHA }) : `${ALPHA ? "premultiply=inplace=1," : ""}tmix=frames=${MB.samples}${ALPHA ? ",unpremultiply=inplace=1" : ""},select=eq(n\\,${MB.samples - 1})`, "-frames:v", "1", "-update", "1",
         file], { stdio: "inherit" });
-      if (r.status !== 0) { console.error("motion blur: ffmpeg failed"); process.exit(r.status || 1); }
+      if (r.status !== 0) throw new Error(`motion blur: ffmpeg failed (exit ${r.status ?? 1})`);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
 
@@ -233,6 +233,9 @@ export function encode(DIR, P, FPS, pattern, start) {
   const o = { ...P.output, ...outputFromEnv() }, fmt = process.env.REELWRIGHT_OUT_FORMAT || o.format || "mp4";
   if (!FORMATS.includes(fmt)) { console.error(`output format "${fmt}" is not one of ${FORMATS.join(", ")}`); process.exit(1); }
   if (o.master != null && o.master !== "prores") { console.error(`output.master "${o.master}" is not one of prores`); process.exit(1); }
+  const fdir = path.join(DIR, path.dirname(pattern)), fext = path.extname(pattern);
+  const have = fs.existsSync(fdir) ? fs.readdirSync(fdir).filter((f) => f.endsWith(fext) && /\d/.test(f)) : [];
+  if (!have.length) { console.error("no frames in " + (path.relative(process.cwd(), fdir) || fdir) + ": run frames first"); process.exit(1); }
   const outFile = path.join(DIR, P.out || "out/film.mp4");
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const base = outFile.replace(/\.mp4$/, "");
@@ -240,6 +243,7 @@ export function encode(DIR, P, FPS, pattern, start) {
   const aud = audioInputs(DIR);
   if (!aud.has) console.log("no mix.wav — encoding silent video");
   const ff = (...a) => { const r = spawnSync("ffmpeg", ["-y", "-v", "error", ...a], { stdio: "inherit" });
+    if (r.error) { console.error("ffmpeg could not start (" + (r.error.code || r.error.message) + "): install ffmpeg and make sure it is on PATH"); process.exit(1); }
     if (r.status !== 0) process.exit(r.status || 1); };
   const { width: OW, height: OH } = outputSize(P);
   const down = supersample(o) > 1 ? `scale=${OW}:${OH}:flags=lanczos` : null;   // --supersample: 2x/3x/4x capture → the output size
@@ -253,13 +257,13 @@ export function encode(DIR, P, FPS, pattern, start) {
   ff(...(hw ? hw.pre : []), ...frames, ...aud.args, ...(vf.length ? ["-vf", vf.join(",")] : []), ...(hw ? hw.video : [...x264Args(o), ...FILM_X264]),
     "-movflags", "+faststart", ...(aud.has ? ["-c:a", "aac", "-b:a", "256k", "-shortest"] : []), outFile);
   console.log("→", outFile);
-  if (fmt !== "mp4") extra(fmt, o, base, frames, aud, ff, down);
+  if (fmt !== "mp4") extra(fmt, o, base, frames, aud, ff, down, outFile);
   // output.master: "prores" → a ProRes 4444 10-bit master beside the mp4 (the same encoder path as --as mov)
-  if (o.master === "prores") extra("mov", { ...o, prores: "4444" }, base + "-master", frames, aud, ff, down);
+  if (o.master === "prores") extra("mov", { ...o, prores: "4444" }, base + "-master", frames, aud, ff, down, outFile);
   subtitles(DIR, outFile);
 }
 
-function extra(fmt, o, base, frames, aud, ff, down = null) {
+function extra(fmt, o, base, frames, aud, ff, down = null, outFile = base + ".mp4") {
   const alpha = !!o.alpha, sc = [down, o.scale && o.scale !== 1 ? `scale=trunc(iw*${o.scale}/2)*2:-2` : null].filter(Boolean);
   const vf = (...f) => { const l = [...sc, ...f]; return l.length ? ["-vf", l.join(",")] : []; };
   const sound = (...c) => (aud.has ? [...c, "-shortest"] : []);
@@ -284,7 +288,7 @@ function extra(fmt, o, base, frames, aud, ff, down = null) {
     const dir = base + "-hls";
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
-    ff("-i", base + ".mp4", "-c", "copy", "-f", "hls", "-hls_time", String(o.hlsSegment ?? 6), "-hls_playlist_type", "vod",
+    ff("-i", outFile, "-c", "copy", "-f", "hls", "-hls_time", String(o.hlsSegment ?? 6), "-hls_playlist_type", "vod",
       "-hls_segment_filename", path.join(dir, "seg_%03d.ts"), path.join(dir, "index.m3u8"));
     return console.log("→", path.join(dir, "index.m3u8"));
   } else {   // png: a folder of numbered stills
@@ -299,9 +303,14 @@ function extra(fmt, o, base, frames, aud, ff, down = null) {
 
 // timeline.json captions (KIT.captionCues) → <out>.srt and <out>.vtt beside the mp4
 export function subtitles(DIR, outFile) {
-  const cues = JSON.parse(fs.readFileSync(path.join(DIR, "timeline.json"), "utf8")).captions || [];
+  const tl = path.join(DIR, "timeline.json");
+  if (!fs.existsSync(tl)) return;
+  const cues = JSON.parse(fs.readFileSync(tl, "utf8")).captions || [];
   if (!cues.length) return;
-  const ts = (s, sep) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23).replace(".", sep);
+  const ts = (s, sep) => {
+    const ms = Math.max(0, Math.round((Number(s) || 0) * 1000)), p = (n, w = 2) => String(n).padStart(w, "0");
+    return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
+  };
   const body = (sep) => cues.map((c, i) => `${i + 1}\n${ts(c.t, sep)} --> ${ts(c.end, sep)}\n${c.text}\n`).join("\n");
   const base = outFile.replace(/\.mp4$/, "");
   fs.writeFileSync(base + ".srt", body(","));

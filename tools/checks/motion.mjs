@@ -34,6 +34,7 @@ export function loadAssertions(files) {
       const id = a.id || `${path.basename(f)}#${i + 1}`;
       if (!SIMPLE(a)) { errors.push(`${id}: needs "selector" and exactly one of "at" or "range"`); return; }
       if (a.range && !(Array.isArray(a.range) && a.range.length === 2 && a.range[1] > a.range[0])) { errors.push(`${id}: "range" is [t0, t1] with t1 > t0`); return; }
+      if (a.step !== undefined && !(Number.isFinite(a.step) && a.step > 0)) { errors.push(`${id}: "step" must be a positive number`); return; }
       if (a.range && !["monotonic", "still", "maxStep", "reaches"].some((k) => k in a)) { errors.push(`${id}: a "range" needs monotonic, still, maxStep or reaches`); return; }
       if (a.at !== undefined && !a.expect) { errors.push(`${id}: an "at" needs "expect"`); return; }
       const props = [a.monotonic?.prop, a.maxStep?.prop, a.reaches?.prop, ...[].concat(a.still || []), ...Object.keys(a.expect || {})].filter(Boolean);
@@ -90,6 +91,7 @@ export async function motionAudit(page, assertions, { vo = {} } = {}) {
             continue;
           }
           const v = got, bad = [];
+          if (want === null || typeof want !== "object") { lines.push(`motion ${t.toFixed(2)}s ${where}: ${k} expectation must be an object ({ min, max, approx })`); continue; }
           if (want.min !== undefined && v < want.min) bad.push(`< min ${want.min}`);
           if (want.max !== undefined && v > want.max) bad.push(`> max ${want.max}`);
           if (want.approx !== undefined && Math.abs(v - want.approx) > (want.tol ?? noise(k))) bad.push(`not ${want.approx} ± ${want.tol ?? noise(k)}`);
@@ -98,7 +100,7 @@ export async function motionAudit(page, assertions, { vo = {} } = {}) {
       }
       continue;
     }
-    const [t0, t1] = a.range, step = a.step || 0.05, samples = [];
+    const [t0, t1] = a.range, step = a.step > 0 ? a.step : 0.05, samples = [];
     for (let t = t0; t < t1 + 1e-9; t += step) { await at(Math.min(t, t1)); samples.push({ t: Math.min(t, t1), m: await read(a.selector) }); }
     if (samples.some((s) => !s.m.exists)) { lines.push(`motion ${t0.toFixed(2)}–${t1.toFixed(2)}s ${where}: not in the page`); continue; }
     const w0 = samples[0].m.width || 1;

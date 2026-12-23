@@ -28,13 +28,13 @@ export function variantsOf(argv, own) {
 }
 
 // → { label, file(t) → png path } for one variant
-function frames(spec, ts, work) {
+function frames(spec, ts, work, idx = 0) {
   const [target, style] = spec.split("@");
   if (fs.existsSync(path.join(target, "project.json"))) {
-    const dir = path.resolve(target), stills = path.join(dir, "stills"), keep = path.join(dir, "stills-keep");
+    const dir = path.resolve(target), stills = path.join(dir, "stills"), keep = path.join(dir, `stills-keep-${process.pid}-${idx}`);
     const had = fs.existsSync(stills);
     let done = false;
-    const restore = () => { if (done) return; done = true; fs.rmSync(stills, { recursive: true, force: true }); if (had) fs.renameSync(keep, stills); };   // the project's own stills come back, or go away if it had none
+    const restore = () => { if (done) return; done = true; process.off("exit", restore); fs.rmSync(stills, { recursive: true, force: true }); if (had && fs.existsSync(keep)) fs.renameSync(keep, stills); };   // the project's own stills come back, or go away if it had none
     if (had) fs.renameSync(stills, keep);
     process.once("exit", restore);
     const py = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -43,13 +43,13 @@ function frames(spec, ts, work) {
     run(py, path.join(ROOT, "tools", "sched.py"), dir);
     run(process.execPath, path.join(ROOT, "tools", "render.mjs"), dir, "stills", ts.join(","));
     const got = {};
-    for (const t of ts) { got[t] = path.join(work, `${path.basename(dir)}-${style || "own"}-${num(t)}.jpg`); fs.copyFileSync(path.join(stills, num(t) + ".jpg"), got[t]); }
+    for (const t of ts) { got[t] = path.join(work, `${path.basename(dir)}-${style || "own"}-${idx}-${num(t)}.jpg`); fs.copyFileSync(path.join(stills, num(t) + ".jpg"), got[t]); }
     restore();
     return { label: spec, file: (t) => got[t] };
   }
   if (VIDEO.test(target) && fs.existsSync(target)) {
     return { label: path.basename(target), file: (t) => {
-      const o = path.join(work, `${path.basename(target)}-${num(t)}.png`);
+      const o = path.join(work, `${idx}-${path.basename(target)}-${num(t)}.png`);
       const r = spawnSync("ffmpeg", ["-y", "-v", "error", "-ss", String(t), "-i", target, "-frames:v", "1", "-update", "1", o], { encoding: "utf8" });
       if (r.status !== 0 || !fs.existsSync(o)) fail(`${target}: no frame at ${t}s ${r.stderr}`);
       return o;
@@ -69,14 +69,15 @@ export default async function compare() {
   const val = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const specs = variantsOf(argv, own), at = val("--at"), labels = val("--labels")?.split(",");
   if (specs.length < 2 || !at) fail("usage: reelwright compare <variant> <variant> [..] --at t,t [--labels a,b] [--out file.png]");
-  const ts = [...new Set(at.split(",").map(Number))].filter((t) => t >= 0);
-  if (!ts.length || ts.some((t) => t !== t)) fail("--at takes seconds, like 1.5,4");
+  const rawTs = at.split(",").map((x) => x.trim()).filter(Boolean).map(Number);
+  if (!rawTs.length || rawTs.some((t) => !Number.isFinite(t) || t < 0)) fail("--at takes non-negative seconds, like 1.5,4");
+  const ts = [...new Set(rawTs)];
   if (labels && labels.length !== specs.length) fail(`--labels: ${labels.length} labels for ${specs.length} variants`);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "reelwright-compare-"));
   try {
     const cells = [];
     specs.forEach((s, i) => {
-      const v = frames(s, ts, work);
+      const v = frames(s, ts, work, i);
       for (const t of ts) cells.push({ label: labels?.[i] ?? v.label, sub: `t=${t.toFixed(2)}s`, file: v.file(t) });
     });
     const out = path.resolve(val("--out") || "compare.png");

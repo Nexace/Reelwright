@@ -143,10 +143,10 @@ function filmRow({ proj, dir, V, decls, outDir, keep, env }) {
     let log = "";
     try {
       const code = await new Promise((resolve, reject) => {
-        const c = spawn(process.execPath, [path.join(ROOT, "bin", "reelwright.mjs"), "film", work], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+        const c = spawn(process.execPath, [path.join(ROOT, "bin", "reelwright.mjs"), "film", work], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
         const eat = (b) => { log = (log + b).slice(-4000); };
         c.stdout.on("data", eat); c.stderr.on("data", eat);
-        signal.addEventListener("abort", () => c.kill("SIGTERM"), { once: true });
+        signal.addEventListener("abort", () => { try { process.platform === "win32" ? c.kill("SIGTERM") : process.kill(-c.pid, "SIGTERM"); } catch { c.kill("SIGTERM"); } }, { once: true });
         c.on("error", reject); c.on("close", (n, sig) => resolve(sig ? 1 : n));
       });
       if (signal.aborted) throw new Error("stopped by --fail-fast");
@@ -155,7 +155,7 @@ function filmRow({ proj, dir, V, decls, outDir, keep, env }) {
       if (mp4.length !== 1) throw new Error(`film made ${mp4.length} mp4 files in out/`);
       const stem = mp4[0].replace(/\.mp4$/, ""), made = [];
       fs.mkdirSync(outDir, { recursive: true });
-      for (const f of fs.readdirSync(wout).filter((f) => f.startsWith(stem))) {
+      for (const f of fs.readdirSync(wout).filter((f) => f === stem || f.startsWith(stem + "."))) {
         const dest = path.join(outDir, row.name + f.slice(stem.length));
         fs.copyFileSync(path.join(wout, f), dest); made.push(dest);
       }
@@ -168,7 +168,9 @@ export default async function batch({ proj, args }) {
   const flag = (n, ...alias) => { for (const k of [n, ...alias]) { const i = args.indexOf(k); if (i >= 0) { args.splice(i, 1); return true; } } return false; };
   const val = (n, ...alias) => { for (const k of [n, ...alias]) { const i = args.indexOf(k); if (i >= 0) return args.splice(i, 2)[1]; } };
   const check = flag("--check"), defaults = flag("--defaults"), failFast = flag("--fail-fast", "--batch-fail-fast"), strict = flag("--strict"), keep = flag("--keep-work");
-  const concurrency = Math.max(1, Number(val("--concurrency", "--batch-concurrency") || 1));
+  const cRaw = Number(val("--concurrency", "--batch-concurrency") || 1);
+  if (!Number.isFinite(cRaw) || cRaw < 1) fail("--concurrency must be a positive number");
+  const concurrency = Math.floor(cRaw);
   const outDir = path.resolve(val("--out-dir") || path.join(proj, "out", "batch"));
   const rowsFile = args.find((a) => !a.startsWith("--"));
   let pv;

@@ -89,7 +89,7 @@ function writeHost(DIR, BUILD, props) {
      The theme (film/theme.css, copied to rm/public/theme.css) comes in through the bundle. -->
 <script>window.process = { env: { NODE_ENV: "production" } }; window.remotion_puppeteerTimeout = 30000;
 window.remotion_isMainTab = true; window.remotion_initialFrame = 0; window.remotion_attempt = 1; window.remotion_logLevel = "error";
-window.RW_PROPS = ${JSON.stringify(props)}; window.remotion_inputProps = JSON.stringify(window.RW_PROPS);</script>`;
+window.RW_PROPS = ${JSON.stringify(props).replace(/</g, "\\u003c")}; window.remotion_inputProps = JSON.stringify(window.RW_PROPS);</script>`;
   const post = `<script>
 (() => {
   const props = window.RW_PROPS, R = window.REELWRIGHT, k = R.makeKit(props), fps = k.fps, DUR = R.DUR(k);
@@ -162,6 +162,7 @@ export default async function remotion(DIR, P, mode, [a3, a4] = []) {
     console.log("stills →", out, ts.join(", "));
   } else if (mode === "frames") {
     const from = Number(a3 || 0), to = Math.min(N, Number(a4 || N));
+    if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from < to)) { console.error(`frames <from> <to>: whole frame numbers, 0 <= from < to <= ${N}`); process.exit(1); }
     const out = process.env.REELWRIGHT_FRAMES_DIR || path.join(DIR, "frames"), tmp = path.join(out, "_rm");
     if (!a3 && !a4) fs.rmSync(out, { recursive: true, force: true });   // a full render: frames/ holds exactly this film
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -172,7 +173,8 @@ export default async function remotion(DIR, P, mode, [a3, a4] = []) {
     fs.rmSync(tmp, { recursive: true, force: true });
     console.log(`${got.length} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   } else if (mode === "encode") {
-    const first = fs.readdirSync(path.join(DIR, "frames")).filter((f) => /^frame_\d{6}\.png$/.test(f)).sort()[0];
+    const fdir = path.join(DIR, "frames");
+    const first = fs.existsSync(fdir) ? fs.readdirSync(fdir).filter((f) => /^frame_\d{6}\.png$/.test(f)).sort()[0] : null;
     if (!first) { console.error("no frames/ — run frames first"); process.exit(1); }
     encode(DIR, P, FPS, "frames/frame_%06d.png", Number(first.slice(6, 12)));
   } else {

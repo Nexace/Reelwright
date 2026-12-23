@@ -75,9 +75,10 @@ export default async function hyperframes(DIR, P, mode, [a3, a4] = []) {
     if (range) sized = sized.replace(/<head[^>]*>/i, (h) => h + rangeShim(range.from, range.n, fps));
     const restore = () => fs.writeFileSync(idx, src);
     const interrupted = () => { restore(); process.exit(130); };
-    if (sized !== src) { fs.writeFileSync(idx, sized); process.once("exit", restore); process.once("SIGINT", interrupted); }
+    const terminated = () => { restore(); process.exit(143); };
+    if (sized !== src) { fs.writeFileSync(idx, sized); process.once("exit", restore); process.once("SIGINT", interrupted); process.once("SIGTERM", terminated); }
     try { return await produce(out, fps, film, range); }
-    finally { if (sized !== src) { restore(); process.off("exit", restore); process.off("SIGINT", interrupted); } }
+    finally { if (sized !== src) { restore(); process.off("exit", restore); process.off("SIGINT", interrupted); process.off("SIGTERM", terminated); } }
   }
   async function produce(out, fps, film, range) {
     const { createRenderRequest, createRenderJob, renderConfigFromRequest, executeRenderJob, createConsoleLogger } =
@@ -174,9 +175,10 @@ export default async function hyperframes(DIR, P, mode, [a3, a4] = []) {
     const dur = seq.length / SF;
     const ts = a3 ? a3.split(",").map(Number) : Array.from({ length: 12 }, (_, i) => +((i + 0.5) * dur / 12).toFixed(2));
     for (const t of ts) {
-      const f = seq[Math.min(seq.length - 1, Math.round(t * SF))];
-      spawnSync("ffmpeg", ["-y", "-v", "error", "-i", path.join(out, "_seq", f), "-q:v", "2",
+      const f = seq[Math.min(seq.length - 1, Math.max(0, Math.round(t * SF)))];
+      const r = spawnSync("ffmpeg", ["-y", "-v", "error", "-i", path.join(out, "_seq", f), "-q:v", "2",
         path.join(out, "t" + t.toFixed(2).padStart(6, "0") + ".jpg")], { stdio: "inherit" });
+      if (r.status !== 0) { console.error(`stills: ffmpeg failed for t=${t}s`); process.exit(r.status || 1); }
     }
     fs.rmSync(path.join(out, "_seq"), { recursive: true, force: true });
     console.log("stills →", out, ts.join(", "));

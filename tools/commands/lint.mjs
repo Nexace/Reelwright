@@ -44,13 +44,15 @@ export default async function lint({ proj, args, ROOT, step }) {
     if (hf) (await import("../kit_files.mjs")).copyKit(path.join(DIR, "hf"));
     const [W, H] = (process.env.REELWRIGHT_SIZE || `${P.width || 1920}x${P.height || 1080}`).split("x").map(Number);
     const b = await launch(["--force-device-scale-factor=1", "--allow-file-access-from-files"]);
+    let loadFailed = false;
     try {
       const p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
       p.on("pageerror", (e) => errs.push(e.message));
       await p.goto(pathToFileURL(path.join(DIR, hf ? "hf/index.html" : "film/index.html")).href);
-      if (!(await p.evaluate(() => window.READY).catch(() => false))) { console.log(`the film page failed to load: ${errs.join("; ") || "READY never resolved"}`); process.exit(1); }
-      native.push(...await N.pageChecks(p, { DIR, P }));
+      if (!(await p.evaluate(() => window.READY).catch(() => false))) { console.log(`the film page failed to load: ${errs.join("; ") || "READY never resolved"}`); loadFailed = true; }
+      else native.push(...await N.pageChecks(p, { DIR, P }));
     } finally { await b.close(); }
+    if (loadFailed) process.exit(1);
   } else if (hf) native.push(...N.hdrCheck(DIR, P));
   for (const l of up.gate) console.log(`  FAIL  ${l}`);
   for (const l of [...up.warn, ...native]) console.log(`  WARN  ${l}`);

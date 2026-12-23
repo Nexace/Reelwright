@@ -60,7 +60,14 @@ try {
   const size = (o) => fs.statSync(transcode(F, T(`k-${Math.random()}.mp4`), o)).size;
   assert.ok(size({ codec: "h265", crf: 40 }) < size({ codec: "h265", crf: 18 }), "h265 --crf moves the size");
   transcode(F, T("br.mp4"), { codec: "h264", videoBitrate: "40k", maxBitrate: "60k", bufferSize: "120k" });
-  const fmtBr = (f) => Number(sh("ffprobe", ["-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0", f]).stdout);
+  // the video stream only: the container total also carries the 256k AAC audio track, which alone is above 150 kbit/s
+  const fmtBr = (f) => {
+    const v = Number(sh("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=bit_rate", "-of", "csv=p=0", f]).stdout);
+    if (v > 0) return v;
+    const pk = sh("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=size", "-of", "csv=p=0", f]).stdout.split("\n").map(Number).filter((n) => n > 0);
+    const dur = Number(sh("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", f]).stdout);
+    return pk.reduce((a, b) => a + b, 0) * 8 / (dur > 0 ? dur : 1);
+  };
   assert.ok(fmtBr(T("br.mp4")) < 150e3, `--video-bitrate 40k reaches x264 (${fmtBr(T("br.mp4"))} bit/s; the lossless source is far higher)`);
   const kf = (f) => sh("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "frame=pict_type", "-of", "csv=p=0", f]).stdout.split("\n").filter((l) => l.startsWith("I")).length;
   assert.ok(kf(transcode(F, T("g5.mp4"), { codec: "h264", keyframeInterval: 5 })) >= 5, "--keyframe-interval 5 over 30 frames");

@@ -7,10 +7,17 @@
 import json, os, subprocess, sys
 import numpy as np
 
+TOOL = "music"
 proj = sys.argv[1]
-P = json.load(open(os.path.join(proj, "project.json")))
+try:
+    P = json.load(open(os.path.join(proj, "project.json")))
+except FileNotFoundError:
+    sys.exit(f"{TOOL}: no project.json in {proj}")
 M = P.get("music", {})
-TL = json.load(open(os.path.join(proj, "timeline.json")))
+try:
+    TL = json.load(open(os.path.join(proj, "timeline.json")))
+except FileNotFoundError:
+    sys.exit(f"{TOOL}: no timeline.json in {proj}: run `reelwright sched` first")
 DUR = TL["DUR"]
 M = {**M, **(TL.get("music") or {})}         # the film may decide e.g. end_bar (KIT.start({ music: { end_bar } }))
 SR = 48000
@@ -33,8 +40,9 @@ if track and os.path.exists(track):
     if len(y) < N:
         print(f"note: track runs out at {len(y) / SR:.1f}s of {DUR:.1f}s — the rest is silence (or pick an earlier music.start)")
         y = np.pad(y, ((0, N - len(y)), (0, 0)))
-    f = int(0.01 * SR); y[:f] *= np.linspace(0, 1, f)[:, None]
-    fo = int(min(2.5, DUR / 4) * SR); y[-fo:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, fo)))[:, None]
+    if len(y):
+        f = min(len(y), int(0.01 * SR)); y[:f] *= np.linspace(0, 1, f)[:, None]
+        fo = min(len(y), int(min(2.5, DUR / 4) * SR)); y[-fo:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, fo)))[:, None]
     save(y, out)
     print(f"bed.wav ← {M['file']} from {M.get('start', 0)}s, {DUR:.2f}s")
     sys.exit()

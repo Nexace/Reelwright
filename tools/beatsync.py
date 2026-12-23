@@ -132,7 +132,11 @@ def lines(rep, tol_frames=3):
 
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    a, i, argv = [], 1, sys.argv
+    while i < len(argv):
+        if argv[i] == "--grid": i += 2; continue
+        if argv[i].startswith("--"): i += 1; continue
+        a.append(argv[i]); i += 1
     if not a: sys.exit(__doc__.split("\n")[0])
     arg = a[0]
     if arg.endswith(".mp4"):

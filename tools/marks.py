@@ -26,7 +26,7 @@ def specs(proj, P):
 
 def word_time(v, word, nth):
     n = 0
-    for w in v["words"]:
+    for w in v.get("words") or []:
         if NORM(w["w"]) == NORM(word):
             n += 1
             if n == nth: return w["t"]

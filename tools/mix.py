@@ -4,9 +4,16 @@
 import json, os, subprocess, sys
 import numpy as np
 
+TOOL = "mix"
 proj = sys.argv[1]
-P = json.load(open(os.path.join(proj, "project.json")))
-TL = json.load(open(os.path.join(proj, "timeline.json")))
+try:
+    P = json.load(open(os.path.join(proj, "project.json")))
+except FileNotFoundError:
+    sys.exit(f"{TOOL}: no project.json in {proj}")
+try:
+    TL = json.load(open(os.path.join(proj, "timeline.json")))
+except FileNotFoundError:
+    sys.exit(f"{TOOL}: no timeline.json in {proj}: run `reelwright sched` first")
 SR = 48000
 DUR = TL["DUR"]; N = int(DUR * SR)
 rng = np.random.default_rng(7)
@@ -31,7 +38,7 @@ for lid, v in (TL.get("VO") or {}).items():
     if lid in FX.get("lines", {}): x = audio_fx.process_f32(x[:, None], SR, FX["lines"][lid], keep_length=False)[:, 0]   # keeps the reverb/echo tail
     i = int(round(v["at"] * SR)); j = min(N, i + len(x))
     if i < 0: x = x[-i:]; i = 0
-    vo[i:j] += x[: j - i]
+    if j > i: vo[i:j] += x[: j - i]
 
 # ── music, ducked while the voice speaks (attack 0.15 s, release 0.5 s, holds through short pauses) ──
 bed_path = os.path.join(proj, "music/bed.wav")
@@ -142,7 +149,8 @@ for c in TL.get("cues", []):
     if a < 0: s = s[-a:]; a = 0
     if c.get("fadeIn") or c.get("fadeOut"):   # per-cue fades, seconds (tools/mixfx.py)
         import mixfx; s = s * mixfx.fade(len(s), SR, 0.0, None, c.get("fadeIn", 0), c.get("fadeOut", 0))
-    b = min(N, a + len(s)); fx[a:b] += s[: b - a] * g
+    b = min(N, a + len(s))
+    if b > a: fx[a:b] += s[: b - a] * g
 
 music *= duck[:, None]
 if FX.get("sfx"): fx = audio_fx.process_f32(fx[:, None], SR, FX["sfx"])[:, 0]
@@ -158,7 +166,9 @@ f = int(0.3 * SR); out[-f:] *= np.linspace(1, 0, f)[:, None]
 out = np.tanh(out * 1.05) / np.tanh(1.05)               # soft-clip guard
 tmp = os.path.join(proj, "mix.f32"); out.astype(np.float32).tofile(tmp)
 lufs = P.get("loudness", -14)
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", tmp,
-                "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11" + (("," + __import__("mixfx").limiter_filter(SR, **(P["limiter"] if isinstance(P["limiter"], dict) else {}))) if P.get("limiter") else ""), "-ar", str(SR), os.path.join(proj, "mix.wav")], check=True)
-os.remove(tmp)
+try:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", tmp,
+                    "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11" + (("," + __import__("mixfx").limiter_filter(SR, **(P["limiter"] if isinstance(P["limiter"], dict) else {}))) if P.get("limiter") else ""), "-ar", str(SR), os.path.join(proj, "mix.wav")], check=True)
+finally:
+    if os.path.exists(tmp): os.remove(tmp)
 print(f"mix.wav: {DUR:.2f}s, {len(TL.get('VO') or {})} VO lines, {len(TL.get('cues', []))} SFX cues, {lufs} LUFS")

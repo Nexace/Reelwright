@@ -50,13 +50,24 @@ def automate(x, sr, spec, t0=0.0):
 
 
 def limiter_filter(sr, ceiling_db=-1.5, lookahead_ms=5, release_ms=50):
-    lim = 10 ** (ceiling_db / 20)
+    lim = min(1.0, max(0.0625, 10 ** (ceiling_db / 20)))
     return (f"aresample={sr * 4},alimiter=limit={lim:.5f}:attack={lookahead_ms}:release={release_ms}:level=disabled:asc=0,"
             f"aresample={sr}")
 
 
 def limit(path_in, path_out, sr=44100, **kw):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path_in, "-af", limiter_filter(sr, **kw), "-ar", str(sr), path_out], check=True)
+    import os, tempfile
+    same = os.path.normcase(os.path.abspath(path_in)) == os.path.normcase(os.path.abspath(path_out))
+    out = path_out
+    if same:
+        fd, out = tempfile.mkstemp(prefix=".rw-lim-", suffix=os.path.splitext(path_out)[1] or ".wav", dir=os.path.dirname(os.path.abspath(path_out)) or ".")
+        os.close(fd)
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path_in, "-af", limiter_filter(sr, **kw), "-ar", str(sr), out], check=True)
+        if same: os.replace(out, path_out)
+    except Exception:
+        if same and os.path.exists(out): os.remove(out)
+        raise
 
 
 if __name__ == "__main__":

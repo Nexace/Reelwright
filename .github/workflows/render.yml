@@ -35,7 +35,10 @@ jobs:
         run: |
           [[ "$PROJECT" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad project name"; exit 1; }
           set -o pipefail
-          node bin/reelwright.mjs all "$PROJECT" $ARGS 2>&1 | tee build.log
+          set -f
+          read -r -a EXTRA_ARGS <<< "$ARGS"
+          set +f
+          node bin/reelwright.mjs all "$PROJECT" "${EXTRA_ARGS[@]}" 2>&1 | tee build.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

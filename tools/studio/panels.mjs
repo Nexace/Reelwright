@@ -99,7 +99,7 @@ export function panels({ ROOT, DIR, PY, reply, inside, posix, num, readProject, 
       case "/__file": {
         const rel = q.get("path");
         if (!clean(rel) || !SRC.test(rel) || !fs.existsSync(path.join(DIR, rel)) || fs.statSync(path.join(DIR, rel)).size > MAX_TEXT) return reply(res, 404, { error: "not a text file in this project" }), true;
-        reply(res, 200, { path: rel, text: fs.readFileSync(path.join(DIR, rel), "utf8"), editable: editSource && !/^(project|brand)\.json$/.test(rel) }); return true;
+        reply(res, 200, { path: rel, text: fs.readFileSync(path.join(DIR, rel), "utf8"), editable: editSource && !/^(project|brand)\.json$/.test(posix(path.normalize(rel))) }); return true;
       }
       case "/__catalog": {
         const items = search(catalog(ROOT), { q: q.get("q") || "", type: q.get("type") || undefined, supported: true });
@@ -192,7 +192,7 @@ export function panels({ ROOT, DIR, PY, reply, inside, posix, num, readProject, 
       }
       case "/__source": {
         if (!editSource) return reply(res, 403, { error: "source editing is off: start the studio with --edit-source" }), true;
-        if (!clean(b.path) || !SRC.test(b.path) || /^(project|brand)\.json$/.test(b.path) || typeof b.text !== "string" || b.text.length > MAX_TEXT) return reply(res, 400, { error: "a text file inside the project (not project.json/brand.json, not a dot-folder, not hf/kit/)" }), true;
+        if (!clean(b.path) || !SRC.test(b.path) || /^(project|brand)\.json$/.test(posix(path.normalize(b.path))) || typeof b.text !== "string" || b.text.length > MAX_TEXT) return reply(res, 400, { error: "a text file inside the project (not project.json/brand.json, not a dot-folder, not hf/kit/)" }), true;
         if (jobs.busy()) return reply(res, 409, { error: "busy: a job is running" }), true;
         write(b.path, b.text); reply(res, 200, { ok: true }); return true;
       }

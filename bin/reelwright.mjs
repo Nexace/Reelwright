@@ -80,16 +80,16 @@ process.env.REELWRIGHT_NODE = process.execPath;   // tools/qa.py runs its node c
 // --json on any command → `json <command> …` (tools/commands/json.mjs: one envelope). Commands that already print their own JSON with --json keep that.
 {
   const argv = process.argv.slice(2), j = argv.indexOf("--json"), c = argv[0];
-  const own = (n) => /^[\w-]+$/.test(n || "") && fs.existsSync(path.join("tools", "commands", n + ".mjs")) && fs.readFileSync(path.join("tools", "commands", n + ".mjs"), "utf8").includes('"--json"');
+  const own = (n) => /^[\w-]+$/.test(n || "") && fs.existsSync(path.join("tools", "commands", n + ".mjs")) && (() => { const s = fs.readFileSync(path.join("tools", "commands", n + ".mjs"), "utf8"); return s.includes('"--json"') || /^\/\/[^\n]*\[--json\]/m.test(s); })();
   if (j >= 0 && c && c !== "json" && c !== "help" && !own(c)) process.argv.splice(2, argv.length, "json", ...argv.filter((_, i) => i !== j));
 }
 const [cmd0 = "help", ...args] = process.argv.slice(2);
 // `stills` with --at, --frames, --range, --zoom or --against is tools/commands/stills2.mjs (not together with --formats)
 const cmd = cmd0 === "stills" && !args.includes("--formats") && args.some((a) => /^--(at|frames|range|zoom|against|pad|min-ssim)$/.test(a)) ? "stills2" : cmd0;
 const st = args.indexOf("--style");   // any command: build with themes/<name>.css, output <out>-<name>.mp4
-if (st >= 0) process.env.REELWRIGHT_STYLE = args.splice(st, 2)[1];
+if (st >= 0) { const v = args.splice(st, 2)[1]; if (!v || v.startsWith("-")) { console.error("--style needs a name"); process.exit(1); } process.env.REELWRIGHT_STYLE = v; }
 const lg = args.indexOf("--lang");     // any command: voice project.json langs.<code>, output <out>-<code>.mp4
-if (lg >= 0) process.env.REELWRIGHT_LANG = args.splice(lg, 2)[1];
+if (lg >= 0) { const v = args.splice(lg, 2)[1]; if (!v || v.startsWith("-")) { console.error("--lang needs a code"); process.exit(1); } process.env.REELWRIGHT_LANG = v; }
 const bl = args.indexOf("--blur");   // frames: motion blur averaged in linear light (tools/motion-blur.mjs): auto or a sample count
 if (bl >= 0) process.env.REELWRIGHT_BLUR = args.splice(bl, 2)[1] || "auto";
 const nc = args.indexOf("--no-cache");   // frames: render every frame (tools/renderers/pvk.mjs frame cache off)
@@ -178,6 +178,7 @@ const C = {
       return;
     }
     const r = args.indexOf("--renderer"), rend = r >= 0 ? args.splice(r, 2)[1] : "pvk";
+    if (!["pvk", "hyperframes", "remotion"].includes(rend)) { console.error('unknown --renderer "' + (rend ?? "") + '": use pvk, hyperframes or remotion'); process.exit(1); }
     const hf = rend === "hyperframes";
     const flag = (f) => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); };
     const ex = args.indexOf("--example"), example = ex >= 0 ? args.splice(ex, 2)[1] : undefined;   // tools/new_project.mjs
@@ -186,6 +187,7 @@ const C = {
     if (example === "list") return console.log(np.examples(ROOT).join("\n"));
     const name = args[0];
     if (!name) { console.log("usage: reelwright new <name> [--renderer hyperframes|remotion] [--example <name>|list] [--agents] [--skills]"); process.exit(1); }
+    if (/[\\/\0]/.test(name) || name === "." || name.includes("..") || path.isAbsolute(name)) { console.error(`invalid project name "${name}": must not contain path separators, "..", or be an absolute path`); process.exit(1); }
     const dest = path.join("projects", name);
     if (fs.existsSync(dest)) { console.log(`${dest} already exists`); process.exit(1); }
     if (example !== undefined && !np.examples(ROOT).includes(example)) {

@@ -156,7 +156,7 @@ export function startStudio({ ROOT, DIR, port, editSource = false }) {   // edit
       try { finishJob(kind, t); } catch (e) { job.out += `\n${e.message}`; }
       if (kind === "film") { t.state = t.cancel ? "cancelled" : code === 0 ? "done" : "failed"; t.code = code; send({ queue: queueView() }); }
       send({ job, results });
-      setTimeout(pump, 50);                  // the next queued render
+      clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, 50);                  // the next queued render
       // the files the job wrote reach the page as one reload, after the watcher has seen them (flush() ignores a
       // render's own writes unless the job changes the film's inputs); edits made while it ran are released here too
       schedule(300);
@@ -168,7 +168,7 @@ export function startStudio({ ROOT, DIR, port, editSource = false }) {   // edit
   }
 
   // ── the renders queue: one render at a time (the job lock), the rest wait here in the order they were asked ──
-  const renders = []; let rseq = 0;
+  const renders = []; let rseq = 0, pumpTimer = null;
   const queueView = () => renders.map(({ id, label, state, code }) => ({ id, label, state, code }));
   function pump() {
     if (job && job.state === "running") return;
@@ -209,7 +209,10 @@ export function startStudio({ ROOT, DIR, port, editSource = false }) {   // edit
     if (!inRoot && (p === "/__p" || p.startsWith("/__p/"))) { base = DIR; p = p.slice(4); }
     const f = path.join(base, p);
     if (f !== base && !f.startsWith(base + path.sep)) return null;
+    const r = real(f);
+    if (r !== base && !r.startsWith(base + path.sep)) return null;
     if (posix(path.relative(base, f)).split("/").some((s) => s.startsWith("."))) return null;   // .git, .env, .reelwright/
+    if (posix(path.relative(base, r)).split("/").some((s) => s.startsWith("."))) return null;
     return f;
   }
   function info() {
@@ -266,9 +269,10 @@ export function startStudio({ ROOT, DIR, port, editSource = false }) {   // edit
     if (job && job.state === "running") return reply(res, 409, { error: `busy: ${job.cmd} is running` });
     // tmp file in the project folder, then rename: a reader never sees half a file
     const target = path.join(DIR, spec[0]), tmp = path.join(DIR, `.${spec[0]}.${process.pid}.tmp`);
-    X.record(spec[0], fs.existsSync(target) ? fs.readFileSync(target, "utf8") : null);   // undo puts this text back
+    const before = fs.existsSync(target) ? fs.readFileSync(target, "utf8") : null;
     try { fs.writeFileSync(tmp, b.text.endsWith("\n") ? b.text : b.text + "\n"); fs.renameSync(tmp, target); }
     catch (e) { fs.rmSync(tmp, { force: true }); return reply(res, 500, { error: `could not write ${spec[0]}: ${e.message}` }); }
+    X.record(spec[0], before);   // undo puts this text back
     const warn = prepare();                  // theme.css and the kit follow project.json / brand.json
     runJob("sched");                         // places the lines again; the page reloads when it ends
     reply(res, 200, { ok: true, warn });
@@ -354,7 +358,7 @@ export function startStudio({ ROOT, DIR, port, editSource = false }) {   // edit
       HOSTS.add(`localhost:${p}`); HOSTS.add(`127.0.0.1:${p}`);
       resolve({ port: p, url: `http://localhost:${p}/`,
         close() {
-          clearTimeout(timer); watchers.forEach((w) => w.close()); killJob(); A.close();
+          clearTimeout(timer); clearTimeout(pumpTimer); watchers.forEach((w) => w.close()); killJob(); A.close();
           for (const c of clients) c.end();
           server.closeAllConnections?.(); server.close();
         } });

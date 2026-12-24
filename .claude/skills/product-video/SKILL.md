@@ -60,8 +60,17 @@ Phase 11 kit modules (every page is listed in docs/playbook/README.md; `pvk docs
 
 Craft beyond the layouts is in `docs/PLAYBOOK.md`: `KIT.shot.*` camera moves, `KIT.doodle.*` hand-drawn marks (theme `doodle`), `KIT.math.*` charts, curves and equations, and `KIT.easing` / `KIT.spring` / `KIT.keys` for motion. The craft layer on top: `KIT.direct` (entrance budget + hierarchy), `KIT.anticipate`, `KIT.step` / `KIT.hold`, `KIT.spring({ visualDuration, bounce, velocity })` and `KIT.spring.presets`, `KIT.text.split` / `KIT.text.reveal` / `KIT.text.axes` (masked line reveals, tracking, variable axes), `KIT.hit` (snap to a detected onset), `KIT.shot.focus` (rack focus), `KIT.shot.shutter` (per-shot shutter angle), `KIT.mark` / `KIT.until` / `KIT.dur` (named VO markers), `KIT.cut` (cut-centred transition windows), `KIT.easing.svg`, `KIT.range().retime()`, `KIT.noise` and `KIT.stagger` (seeded noise and grid stagger) — timing.md, text-rules.md, sound.md, shader-transitions.md, qa-lint.md. Output and formats: docs/playbook/output-formats.md.
 
+## Craft skills (load the one for the step you are on)
+
+- `reelwright-direction`: visual world in `project.json` brief, theme choice, `stills/sheet.jpg` critique, anti-slop list, `check` / `audit --contrast` / `taste` gates.
+- `reelwright-sound`: `KIT.cue` SFX kinds, peak alignment, repeat variation, music beds and drop, ducking, `-14` LUFS target, `audio-report`, `verify-av`, cue sheet.
+- `reelwright-motion`: seek-driven GSAP, Remotion, Rive, Skia, Lottie, anime, Three, and GLSL shaders, easing/duration tables, shutter, `rand-lint` / `gate`.
+- `reelwright-screen-demo`: scripted `record.mjs` takes, cursor glides, click ripples, punch-ins, magnifier, mock writes, `W()` retiming, device frames.
+- `reelwright-launch-film`: 3-part 0–3 s hook, story beats, audience pace, anti-slop copy, camera craft, mute-first, 9:16 safe zones, `--formats`.
+- `reelwright-delivery`: x264/codec defaults, two-pass GIF, `transcode`, `qa`/`qa-strict`, `verify-av`, `beatsync`, `diff`, `review`, `ship`, `clean`.
+
 ## References (load the one you need)
 
-docs/playbook/skill-references.md maps each topic (film, captions, overlays, motion, look, sound, story, storyboard, review, format, runtimes) to its page and commands. Prompts for data and maps, recreating a reference and editing existing footage: docs/playbook/prompting-*.md. Extra recipes: docs/recipes/pr-to-video.md, lyric-video.md, faceless-explainer.md. Commands for scripting and the catalog: `catalog`, `captions`, `check`, `doctor`, `browser`, `compositions`, `docs`, `audio-report`, `json` (skills `reelwright-cli` and `reelwright-registry`). The recipe index, including the shot cards, is docs/recipes/README.md.
+docs/playbook/skill-references.md maps each topic (film, captions, overlays, motion, look, sound, story, storyboard, review, format, runtimes) to its page and commands. Prompts for data and maps, recreating a reference and editing existing footage: docs/playbook/prompting-*.md. Extra recipes: docs/recipes/pr-to-video.md, lyric-video.md, faceless-explainer.md. Commands for scripting and the catalog: `catalog`, `captions`, `check`, `doctor`, `browser`, `compositions`, `docs`, `audio-report`, `json` (skills `reelwright-cli` and `reelwright-registry`). Craft skills: `reelwright-direction`, `reelwright-sound`, `reelwright-motion`, `reelwright-screen-demo`, `reelwright-launch-film`, `reelwright-delivery`. The recipe index, including the shot cards, is docs/recipes/README.md.
 
 Read `README.md` and `docs/PLAYBOOK.md` before a real film.

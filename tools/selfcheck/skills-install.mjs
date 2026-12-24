@@ -12,6 +12,8 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), "skills-"));
 const run = (...a) => spawnSync(process.execPath, [path.join(ROOT, "bin", "reelwright.mjs"), "skills", ...a], { encoding: "utf8", env: { ...process.env, REELWRIGHT_SKILLS_HOME: home } });
 try {
   const skills = fs.readdirSync(path.join(ROOT, ".claude", "skills"));
+  const craft = ["reelwright-direction", "reelwright-sound", "reelwright-motion", "reelwright-screen-demo", "reelwright-launch-film", "reelwright-delivery"];
+  for (const s of craft) assert.ok(skills.includes(s), `missing craft skill ${s}`);
   let r = run("install", "--dry-run"); assert.equal(r.status, 0, r.stderr); assert.equal(fs.readdirSync(home).length, 0, "dry run writes nothing");
   r = run("install"); assert.equal(r.status, 0, r.stdout + r.stderr);
   for (const dir of [".codex/skills", ".config/opencode/skills", ".cursor/skills", ".gemini/config/skills", ".claude/skills"]) for (const s of skills) {

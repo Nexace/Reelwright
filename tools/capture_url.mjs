@@ -78,7 +78,8 @@ const TYPES = { ".html": "text/html", ".htm": "text/html", ".css": "text/css", "
 export function serveFolder(root) {
   root = path.resolve(root);
   const srv = http.createServer((q, r) => {
-    const rel = decodeURIComponent((q.url || "/").split(/[?#]/)[0]);
+    let rel;
+    try { rel = decodeURIComponent((q.url || "/").split(/[?#]/)[0]); } catch { r.writeHead(400).end(); return; }
     const f = path.resolve(root, "." + path.posix.normalize("/" + rel));
     if (q.method !== "GET" && q.method !== "HEAD" || (f !== root && !f.startsWith(root + path.sep)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404).end(); return; }
     r.writeHead(200, { "content-type": TYPES[path.extname(f).toLowerCase()] || "application/octet-stream" });
@@ -94,7 +95,7 @@ const EXT = { "font/woff2": ".woff2", "font/woff": ".woff", "font/ttf": ".ttf", 
 export async function captureUrl(target, out, { width = 1440, height = 900, shots = 21, localFile = false, video = false, log = () => {} } = {}) {
   let url, local = null;
   if (localFile) {
-    const f = path.resolve(String(target).replace(/^file:\/\//, ""));
+    const f = path.resolve(String(target).replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, ""));
     if (!fs.existsSync(f) || !fs.statSync(f).isFile()) throw new Error(`--local-file: ${f} is not a file`);
     local = await serveFolder(path.dirname(f));
     url = `${local.origin}/${encodeURIComponent(path.basename(f))}`;
@@ -147,6 +148,8 @@ export async function captureUrl(target, out, { width = 1440, height = 900, shot
         break;
       }
       if (!r.ok()) throw new Error(`HTTP ${r.status()}`);
+      const cl = Number(r.headers()["content-length"] || 0);
+      if (cl > max) throw new Error(`${(cl / 1e6).toFixed(1)} MB over the ${max / 1e6} MB cap`);
       const body = await r.body();
       if (body.length > max) throw new Error(`${(body.length / 1e6).toFixed(1)} MB over the ${max / 1e6} MB cap`);
       return { body, type: (r.headers()["content-type"] || "").split(";")[0] };
@@ -268,7 +271,7 @@ Captured ${m.captured} by \`reelwright capture\` (read-only; only use sites you 
 
 ## What is here
 - \`screenshots/scroll-00.jpg\` … ${m.screenshots.length} scroll positions top to bottom; \`full-page.png\` the whole page; \`contact-sheet.jpg\` all scroll shots in one grid. **Read contact-sheet.jpg first.**
-- \`page.html\` the rendered DOM (scripts removed), \`styles.css\` every stylesheet, \`text.txt\` the visible text (${d.text.split(/\\s+/).length} words).
+- \`page.html\` the rendered DOM (scripts removed), \`styles.css\` every stylesheet, \`text.txt\` the visible text (${d.text.trim() ? d.text.trim().split(/\s+/).length : 0} words).
 - \`tokens.json\` colours, fonts, sizes, radii, shadows, spacing in use, plus the page's CSS custom properties. Build the film's theme from these, not from guesses.
 - \`assets/fonts/\` (${m.counts.fonts} files; \`fonts.json\` has the source of each: check licences), \`assets/images/\`, \`assets/svg/\`.
 - \`animations.json\` CSS animations, transitions, @keyframes and animation libraries seen (${m.libraries.join(", ") || "none"}); \`media.json\` Lottie, video, canvas/WebGL, iframes.

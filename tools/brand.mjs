@@ -21,11 +21,18 @@ function dims(file, buf) {
     return { w: v ? v[2] : n("width"), h: v ? v[3] : n("height"), alpha: true, viewBox: !!vb };
   }
   if (/\.jpe?g$/.test(ext)) {   // SOFn marker
-    for (let i = 2; i + 9 < buf.length; ) {
+    for (let i = 2; i + 1 < buf.length; ) {
       if (buf[i] !== 0xff) { i++; continue; }
-      const m = buf[i + 1];
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7), alpha: false };
-      i += 2 + buf.readUInt16BE(i + 2);
+      while (i < buf.length && buf[i] === 0xff) i++;
+      if (i >= buf.length) break;
+      const m = buf[i++];
+      if (m === 0x00 || m === 0x01 || (m >= 0xd0 && m <= 0xd9)) continue;
+      if (i + 2 > buf.length) break;
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        if (i + 7 > buf.length) break;
+        return { h: buf.readUInt16BE(i + 3), w: buf.readUInt16BE(i + 5), alpha: false };
+      }
+      i += buf.readUInt16BE(i);
     }
   }
   return { w: 0, h: 0, alpha: ext === ".webp" ? undefined : false };   // webp: size not read here

@@ -205,9 +205,20 @@ def _channels(path):
 
 
 def apply_file(src, dst, spec, sr=SR):
+    import os, tempfile
     g, tail = graph(spec, sr, _channels(src))
-    # a .wav is forced as wav: ffmpeg's probe can take a pure-tone wav for mpegts
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-f", "wav"] if src.lower().endswith(".wav") else []), "-i", src, "-filter_complex", g, "-map", "[out]", "-ar", str(sr), dst], check=True)
+    same = os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(dst))
+    out = dst
+    if same:
+        fd, out = tempfile.mkstemp(prefix=".rw-fx-", suffix=os.path.splitext(dst)[1] or ".wav", dir=os.path.dirname(os.path.abspath(dst)) or ".")
+        os.close(fd)
+    try:
+        # a .wav is forced as wav: ffmpeg's probe can take a pure-tone wav for mpegts
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-f", "wav"] if src.lower().endswith(".wav") else []), "-i", src, "-filter_complex", g, "-map", "[out]", "-ar", str(sr), out], check=True)
+        if same: os.replace(out, dst)
+    except Exception:
+        if same and os.path.exists(out): os.remove(out)
+        raise
     return tail
 
 

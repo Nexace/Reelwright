@@ -64,6 +64,7 @@ def fit(on, beat):
         if m.sum() < 20: return None
         (t0, beat), *_ = np.linalg.lstsq(np.vstack([np.ones(m.sum()), k[m]]).T, on[m], rcond=None)
     k = np.round((on - t0) / beat); r = on - (t0 + k * beat); m = np.abs(r) < 0.02
+    if m.sum() == 0: return None
     return {"t0": t0 % beat, "beat": beat, "res": float(np.sqrt(np.mean(r[m] ** 2))), "n": int(m.sum())}
 
 

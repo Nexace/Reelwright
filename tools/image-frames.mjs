@@ -24,15 +24,18 @@ export function extractAnimation(file, outDir, { width, fps, maxFrames = 400 } =
     return Number.isFinite(d) && d > 0 ? d : i + 1 < pts.length ? pts[i + 1] - pts[i] : Math.max(0.04, total - pts[i]);
   });
   const vf = [fps ? `fps=${fps}` : null, width ? `scale=${width}:-2:flags=lanczos` : null].filter(Boolean).join(",");
-  const pat = path.join(outDir, `${name}_%04d.png`);
-  for (const f of fs.readdirSync(outDir)) if (f.startsWith(name + "_") && f.endsWith(".png")) fs.rmSync(path.join(outDir, f));
-  run("ffmpeg", ["-v", "error", "-y", "-i", file, "-fps_mode", fps ? "cfr" : "passthrough", ...(vf ? ["-vf", vf] : []), pat]);
-  const frames = fs.readdirSync(outDir).filter((f) => f.startsWith(name + "_") && f.endsWith(".png")).sort();
-  if (fps) durations = frames.map(() => 1 / fps);
-  if (frames.length !== durations.length) durations = frames.map((_, i) => durations[Math.min(i, durations.length - 1)]);
-  if (frames.length > maxFrames) throw new Error(`animimg: ${frames.length} frames (max ${maxFrames}); pass --fps or --width to thin it`);
-  const st = probe.streams?.[0] || {};
-  const meta = { src: path.basename(file), frames, durations: durations.map((d) => +d.toFixed(5)), w: st.width, h: st.height, total: +durations.reduce((a, b) => a + b, 0).toFixed(4) };
-  fs.writeFileSync(path.join(outDir, `${name}.frames.json`), JSON.stringify(meta));
-  return meta;
+  const tmp = fs.mkdtempSync(path.join(outDir, `.${name}-tmp-`));
+  try {
+    run("ffmpeg", ["-v", "error", "-y", "-i", file, "-fps_mode", fps ? "cfr" : "passthrough", ...(vf ? ["-vf", vf] : []), path.join(tmp, `${name}_%04d.png`)]);
+    const frames = fs.readdirSync(tmp).filter((f) => f.startsWith(name + "_") && f.endsWith(".png")).sort();
+    if (fps) durations = frames.map(() => 1 / fps);
+    if (frames.length !== durations.length) durations = frames.map((_, i) => durations[Math.min(i, durations.length - 1)]);
+    if (frames.length > maxFrames) throw new Error(`animimg: ${frames.length} frames (max ${maxFrames}); pass --fps or --width to thin it`);
+    for (const f of fs.readdirSync(outDir)) if (f.startsWith(name + "_") && f.endsWith(".png")) fs.rmSync(path.join(outDir, f));
+    for (const f of frames) fs.renameSync(path.join(tmp, f), path.join(outDir, f));
+    const st = probe.streams?.[0] || {};
+    const meta = { src: path.basename(file), frames, durations: durations.map((d) => +d.toFixed(5)), w: st.width, h: st.height, total: +durations.reduce((a, b) => a + b, 0).toFixed(4) };
+    fs.writeFileSync(path.join(outDir, `${name}.frames.json`), JSON.stringify(meta));
+    return meta;
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }

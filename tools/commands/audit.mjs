@@ -27,18 +27,20 @@ export default async function audit({ proj, args }) {
     const p = await browser.newPage({ viewport: { width: W, height: H } });
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(pathToFileURL(path.resolve(page)).href);
-    if (!(await p.evaluate(() => window.READY).catch(() => false))) { console.log(`${page} failed to load: ${errs.join("; ") || "READY never resolved"} (build the film first)`); process.exit(1); }
-    if (both || has("--motion")) {
-      const files = findMotionFiles(proj), { list, errors } = loadAssertions(files);
-      const lines = [...errors.map((e) => `motion file: ${e}`), ...(files.length ? await motionAudit(p, list, { vo: await p.evaluate(() => window.VO || {}) }) : [])];
-      console.log(files.length ? `motion: ${list.length} assertions from ${files.length} file(s), ${lines.length} problem(s)` : "motion: no *.motion.json in the project");
-      for (const l of lines) console.log("  FAIL " + l);
-      bad ||= lines.length > 0;
-    }
-    if (both || has("--contrast")) {
-      const lines = await contrastAudit(p, { times: await auditTimes(p, { range, atTransitions: has("--at-transitions") }) });
-      console.log(`contrast: ${lines.length} element(s) under WCAG AA`);
-      for (const l of lines) console.log("  WARN " + l);
+    if (!(await p.evaluate(() => window.READY).catch(() => false))) { console.log(`${page} failed to load: ${errs.join("; ") || "READY never resolved"} (build the film first)`); bad = true; }
+    else {
+      if (both || has("--motion")) {
+        const files = findMotionFiles(proj), { list, errors } = loadAssertions(files);
+        const lines = [...errors.map((e) => `motion file: ${e}`), ...(files.length ? await motionAudit(p, list, { vo: await p.evaluate(() => window.VO || {}) }) : [])];
+        console.log(files.length ? `motion: ${list.length} assertions from ${files.length} file(s), ${lines.length} problem(s)` : "motion: no *.motion.json in the project");
+        for (const l of lines) console.log("  FAIL " + l);
+        bad ||= lines.length > 0;
+      }
+      if (both || has("--contrast")) {
+        const lines = await contrastAudit(p, { times: await auditTimes(p, { range, atTransitions: has("--at-transitions") }) });
+        console.log(`contrast: ${lines.length} element(s) under WCAG AA`);
+        for (const l of lines) console.log("  WARN " + l);
+      }
     }
   } finally { await browser.close(); }
   if (bad) process.exit(1);

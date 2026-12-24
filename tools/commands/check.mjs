@@ -20,14 +20,15 @@ export default async function check({ proj, args, ROOT }) {
   if (!fs.existsSync(file)) { console.log(`no film page ${file}`); process.exit(1); }
   const { launch } = await import("../browser.mjs"), { audit } = await import(pathToFileURL(path.join(ROOT, "tools", "checks", "layout.audit.mjs")).href);
   const b = await launch(["--force-device-scale-factor=1", "--allow-file-access-from-files"]);
-  let lines;
+  let lines, loadFailed = false;
   try {
     const p = await b.newPage({ viewport: { width: P.width || 1920, height: P.height || 1080 } });
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(pathToFileURL(file).href);
-    if (!(await p.evaluate(() => window.READY).catch(() => false))) { console.log(`${file} failed to load: ${errs.join("; ") || "READY never resolved"}`); process.exit(1); }
-    lines = await audit(p, { at: at ? at[0].split(",").map(Number).filter(Number.isFinite) : [], range: range ? range.map(Number) : null, transitions: trans });
+    if (!(await p.evaluate(() => window.READY).catch(() => false))) { console.log(`${file} failed to load: ${errs.join("; ") || "READY never resolved"}`); loadFailed = true; }
+    else lines = await audit(p, { at: at ? at[0].split(",").map(Number).filter(Number.isFinite) : [], range: range ? range.map(Number) : null, transitions: trans });
   } finally { await b.close(); }
+  if (loadFailed) process.exit(1);
   if (zone || frame) lines = lines.filter((l) => (zone && /caption zone/.test(l)) || (frame && / runs outside the frame/.test(l)));
   console.log(json ? JSON.stringify({ ok: !lines.length, problems: lines }) : lines.length ? lines.map((l) => "  WARN  layout: " + l).join("\n") : "layout: no problems");
   process.exit(lines.length ? 1 : 0);

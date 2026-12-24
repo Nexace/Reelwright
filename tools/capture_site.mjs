@@ -65,7 +65,13 @@ async function saveExtras(p, out) {
   const srcs = await p.evaluate(() => [...new Set([...document.images].map((i) => i.currentSrc).filter(Boolean))]);
   fs.mkdirSync(path.join(out, "images"), { recursive: true });
   for (const s of srcs) {
-    try { const r = await p.request.get(s); fs.writeFileSync(path.join(out, "images", decodeURIComponent(s.split("/").pop().split("?")[0]).slice(-80)), await r.body()); } catch {}
+    try {
+      const r = await p.request.get(s);
+      const raw = decodeURIComponent(s.split("/").pop().split("?")[0]);
+      const name = path.basename(raw.replace(/\\/g, "/")).replace(/\0/g, "").slice(-80);
+      if (!name || name === "." || name === "..") continue;
+      fs.writeFileSync(path.join(out, "images", name), await r.body());
+    } catch {}
   }
   const secs = p.locator("section");
   const n = await secs.count();

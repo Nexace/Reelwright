@@ -10,6 +10,7 @@ export default async ({ proj, args, project }) => {
   const DIR = path.resolve(proj), [sub, file, ...rest] = args;
   const opt = (k, d) => { const i = rest.indexOf("--" + k); return i >= 0 ? rest[i + 1] : d; };
   const fail = (m) => { console.log("  FAIL  " + m); process.exit(1); };
+  const badName = (v) => !v || /[\\/\0]/.test(v) || v === "." || v.includes("..") || path.isAbsolute(v);
   let P = {};
   try { P = project() || {}; } catch { /* no project.json: write next to film/ */ }
   const dir = path.join(DIR, P.renderer === "hyperframes" ? "hf" : "film");
@@ -17,6 +18,7 @@ export default async ({ proj, args, project }) => {
     if ((sub === "highlight" || sub === "model") && !file) return fail(`usage: reelwright code <project> ${sub} <file>`);
     if (sub === "highlight") {
       const lang = opt("lang", langOf(file)), theme = opt("theme", "github-dark"), id = opt("id", path.basename(file).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-"));
+      if (badName(id)) return fail(`invalid --id "${id}": must not contain path separators, "..", or be an absolute path`);
       if (!lang) return fail(`cannot tell the language of ${file}: pass --lang (${LANGS.join(", ")})`);
       if (!THEMES.includes(theme)) return fail(`theme "${theme}" is not bundled (${THEMES.join(", ")})`);
       let text = fs.readFileSync(path.resolve(file), "utf8");
@@ -30,6 +32,7 @@ export default async ({ proj, args, project }) => {
     }
     if (sub === "model") {
       const id = opt("id", path.basename(file).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-")), text = fs.readFileSync(path.resolve(file), "utf8");
+      if (badName(id)) return fail(`invalid --id "${id}": must not contain path separators, "..", or be an absolute path`);
       fs.mkdirSync(dir, { recursive: true });
       const out = path.join(dir, `model-${id}.js`);
       fs.writeFileSync(out, dataScript(id, text, "MODEL"));

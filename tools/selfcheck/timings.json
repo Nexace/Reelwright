@@ -13,6 +13,9 @@
     "audio-report": {
       "s": 0.3
     },
+    "audit-fixes": {
+      "s": 2.4
+    },
     "batch": {
       "serial": true,
       "s": 15.2

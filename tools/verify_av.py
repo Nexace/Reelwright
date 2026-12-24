@@ -53,7 +53,9 @@ def verify(mp4, ref_wav, cues=(), fps=60, tol_frames=1.0):
         a = int((c["t"] - 0.5) * SR); b = a + SR
         if a < 0 or b > min(len(ref), len(got)): continue
         s = lag_samples(ref[a:b], got[a:b], int(0.1 * SR))
-        if s is not None: rep["cues"].append({"t": c["t"], "kind": c["kind"], "lag_ms": ms(s), "lag_frames": fr(s)})
+        if s is not None:
+            s += cont["start_time"] * SR
+            rep["cues"].append({"t": c["t"], "kind": c["kind"], "lag_ms": ms(s), "lag_frames": fr(s)})
     rep["late"] = [c for c in rep["cues"] if abs(c["lag_frames"] - (rep["offset_frames"] or 0)) > tol_frames]
     return rep
 
@@ -70,7 +72,11 @@ def lines(rep, tol_frames=1.0):
 
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if not x.startswith("--")]
+    a, i, argv = [], 1, sys.argv
+    while i < len(argv):
+        if argv[i] in ("--ref", "--cues"): i += 2; continue
+        if argv[i].startswith("--"): i += 1; continue
+        a.append(argv[i]); i += 1
     if not a: sys.exit(__doc__.split("\n")[0])
     flag = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
     if a[0].endswith(".mp4"):

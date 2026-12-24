@@ -83,7 +83,7 @@ export function codecArgs(codec, o = {}) {
     default: return { ext: { mp3: "mp3", aac: "m4a", wav: "wav" }[codec], audioOnly: true, video: ["-vn"], audio: { mp3: ["-c:a", "libmp3lame", "-b:a", "192k"], aac: ["-c:a", "aac", "-b:a", "256k"], wav: ["-c:a", "pcm_s16le"] }[codec] };
   }
 }
-const kbps = (s) => { const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(String(s)); return Math.round(m[1] * ({ "": 0.001, k: 1, m: 1000 }[m[2].toLowerCase()])); };
+const kbps = (s) => { const m = /^(\d+(?:\.\d+)?)([kKmM]?)$/.exec(String(s)); if (!m) throw new Error(`invalid bitrate "${s}"`); return Math.round(m[1] * ({ "": 0.001, k: 1, m: 1000 }[m[2].toLowerCase()])); };
 
 export function transcode(src, out, o = {}) {
   let c = codecArgs(o.codec ?? "h264", o), file = out || src.replace(/\.[^.]+$/, "") + "." + c.ext;
@@ -98,6 +98,6 @@ export function transcode(src, out, o = {}) {
   else args.push(...(vf.length ? ["-vf", vf.join(",")] : []), ...c.video, ...c.audio, ...(c.ext === "mp4" ? ["-movflags", "+faststart"] : []));
   args.push(...metadataArgs(o.metadata), file);
   const r = spawnSync("ffmpeg", args, { encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`ffmpeg failed: ${r.stderr.split("\n").filter(Boolean).slice(-3).join(" ")}`);
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${(r.stderr || r.error?.message || "").split("\n").filter(Boolean).slice(-3).join(" ")}`);
   return file;
 }

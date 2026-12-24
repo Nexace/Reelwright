@@ -40,13 +40,13 @@ export const Film = (props) => {
   return (
     <AbsoluteFill id="stage" style={{ opacity: 1 - k.seg(t, dur - 0.6, dur), '--kit-u': u + 'px',
       '--kit-safe-x': S.x + 'px', '--kit-safe-y': S.y + 'px', '--kit-safe-w': S.w + 'px', '--kit-safe-h': S.h + 'px' }}>
-      <div style={{ left: S.x, top: S.y, width: S.w, height: S.h, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      <div style={{ position: 'absolute', left: S.x, top: S.y, width: S.w, height: S.h, display: 'flex', alignItems: 'center', justifyContent: 'center',
         opacity: title, visibility: title > 0.001 ? 'visible' : 'hidden' }}>
         <div style={{ ...display, fontSize: 128 * u, lineHeight: 1.05, textAlign: 'center', maxWidth: S.w * 0.8,
           transform: `translateY(${(1 - pop) * 60 * u}px) scale(${0.92 + 0.08 * pop})` }}>{k.V('hook').text}</div>
       </div>
 
-      <div style={{ left: S.x, top: S.y, width: S.w, height: S.h, opacity: chart, visibility: chart > 0.001 ? 'visible' : 'hidden' }}>
+      <div style={{ position: 'absolute', left: S.x, top: S.y, width: S.w, height: S.h, opacity: chart, visibility: chart > 0.001 ? 'visible' : 'hidden' }}>
         <div style={{ ...display, fontSize: 64 * u }}>Weekly renders</div>
         <div style={{ position: 'absolute', left: 0, right: 0, top: S.h * 0.18, height: plotH, display: 'flex', alignItems: 'flex-end',
           justifyContent: 'space-around', borderBottom: `${2 * u}px solid var(--kit-muted)` }}>
@@ -66,7 +66,7 @@ export const Film = (props) => {
         <div style={{ position: 'absolute', right: 0, top: 0, font: `${22 * u}px var(--kit-font-text)`, color: 'var(--kit-muted)' }}>Illustrative data</div>
       </div>
 
-      <div style={{ left: 0, top: 0, width: k.W_, height: k.H_, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      <div style={{ position: 'absolute', left: 0, top: 0, width: k.W_, height: k.H_, display: 'flex', alignItems: 'center', justifyContent: 'center',
         opacity: end, visibility: end > 0.001 ? 'visible' : 'hidden' }}>
         <div style={{ ...display, fontSize: 150 * u, color: 'var(--kit-accent)', transform: `scale(${0.85 + 0.15 * endPop})` }}>{k.V('end').text}</div>
       </div>

@@ -65,7 +65,8 @@ export function detectSilence(file, { noise = "-40dB", min = 0.5, merge = 0.3 } 
 }
 
 export function trimSilence(src, out, { pad = 0.05, ...o } = {}) {
-  if (path.resolve(src) === path.resolve(out)) throw new Error("silence: the trimmed file would overwrite the source");
+  const sameFile = path.resolve(src) === path.resolve(out) || (fs.existsSync(out) && fs.realpathSync(src) === fs.realpathSync(out));
+  if (sameFile) throw new Error("silence: the trimmed file would overwrite the source");
   const d = detectSilence(src, o);
   if (!d.speech.length) throw new Error(`silence: no sound above ${d.noise} in ${src}, nothing to keep`);
   const start = Math.max(0, d.speech[0].start - pad), end = Math.min(d.duration, d.speech[d.speech.length - 1].end + pad);

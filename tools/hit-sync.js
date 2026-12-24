@@ -32,5 +32,6 @@
     if (!Number.isFinite(t)) throw new Error('until: give t (the frame time in render(t))');
     return mark(name).t - t;
   };
-  K.dur = (name) => mark(name).dur || 0;
+  const baseDur = K.dur;
+  K.dur = (x) => (typeof x === 'number' && baseDur ? baseDur(x) : mark(x).dur || 0);
 })();

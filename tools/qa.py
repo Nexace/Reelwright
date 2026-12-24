@@ -62,6 +62,8 @@ def warn(name, lines):
         for x in lines[:8]: print(f"  WARN  {name}: {x}")
         if len(lines) > 8: print(f"  WARN  {name}: … {len(lines) - 8} more")
 
+if FULL and not os.path.isdir(D):
+    sys.exit(f"qa: no frames/ in {proj}: run frames first (reelwright frames <project>)")
 files = sorted(f for f in os.listdir(D) if f.endswith((".jpg", ".png"))) if FULL else []   # pvk: f%05d.png, hyperframes: frame_%06d.png
 prev, diffs, flat, lums = None, [], [], []
 if FULL:
@@ -115,7 +117,7 @@ if FULL:
 def libvmaf_frames(main, ref, feature=None):
     with tempfile.TemporaryDirectory() as td:   # relative log path: no filter-graph escaping, on any platform
         vf = "[0:v][1:v]libvmaf=log_path=vmaf.json:log_fmt=json" + (f":feature=name={feature}" if feature else "")
-        r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-v", "error", "-i", main, "-i", ref, "-lavfi", vf, "-f", "null", "-"],
+        r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-v", "error", "-i", os.path.abspath(main), "-i", os.path.abspath(ref), "-lavfi", vf, "-f", "null", "-"],
                            capture_output=True, text=True, cwd=td)
         if r.returncode: raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "ffmpeg failed")
         return json.load(open(os.path.join(td, "vmaf.json")))["frames"]

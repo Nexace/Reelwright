@@ -143,7 +143,7 @@ export default async function stills2({ proj, args, ROOT: R, render, step, proje
   const [W, H] = [P.width || 1920, P.height || 1080];
   let boxes = null;
   if (zoom) {
-    boxes = await boxesAt(proj, P, zoom, ts);
+    try { boxes = await boxesAt(proj, P, zoom, ts); } catch (e) { fail(e.message); }
     const cells = [];
     for (const t of ts) {
       const b = boxes[t], x = Math.max(0, Math.floor(b.x - pad)), y = Math.max(0, Math.floor(b.y - pad));
@@ -175,7 +175,11 @@ export default async function stills2({ proj, args, ROOT: R, render, step, proje
     fs.writeFileSync(path.join(dir, "against.json"), JSON.stringify({ against: path.resolve(against), zoom: zoom || null, moments: rows.map((r) => ({ t: r.t, ssim: r.ssim, held: r.held })) }, null, 2) + "\n");
     for (const r of rows) console.log(`t=${r.t.toFixed(2)}s  ssim ${r.ssim.toFixed(4)}${r.held ? "  (reference frame held)" : ""}`);
     console.log("against →", path.join(dir, "against-sheet.png"));
-    if (minSsim !== undefined && rows.some((r) => r.ssim < Number(minSsim))) fail(`${rows.filter((r) => r.ssim < Number(minSsim)).length} moment(s) below --min-ssim ${minSsim}`);
+    if (minSsim !== undefined) {
+      const lim = Number(minSsim);
+      if (!Number.isFinite(lim)) fail(`--min-ssim takes a number, not "${minSsim}"`);
+      if (rows.some((r) => r.ssim < lim)) fail(`${rows.filter((r) => r.ssim < lim).length} moment(s) below --min-ssim ${minSsim}`);
+    }
   }
   if (!zoom && !against) {
     const py = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -190,9 +194,11 @@ async function boxesAt(proj, P, selector, ts) {
   const browser = await launch(["--force-device-scale-factor=1", "--allow-file-access-from-files"]);
   try {
     const p = await browser.newPage({ viewport: { width: P.width || 1920, height: P.height || 1080 }, deviceScaleFactor: 1 });
-    p.on("pageerror", (e) => fail("PAGE ERROR: " + e.message));
+    let pageErr = null;
+    p.on("pageerror", (e) => { pageErr ||= e; });
     await p.goto(pathToFileURL(page).href);
-    if (!(await p.evaluate(() => window.READY).catch(() => false))) fail(`${page} did not become ready`);
+    if (pageErr) throw new Error("PAGE ERROR: " + pageErr.message);
+    if (!(await p.evaluate(() => window.READY).catch(() => false))) throw new Error(`${page} did not become ready`);
     const out = {};
     for (const t of ts) {
       const b = await p.evaluate(async ([t, sel]) => {
@@ -203,7 +209,8 @@ async function boxesAt(proj, P, selector, ts) {
         const x0 = Math.min(...r.map((b) => b.left)), y0 = Math.min(...r.map((b) => b.top));
         return { x: x0, y: y0, w: Math.max(...r.map((b) => b.right)) - x0, h: Math.max(...r.map((b) => b.bottom)) - y0 };
       }, [t, selector]);
-      if (!b) fail(`--zoom ${selector}: nothing visible matches at t=${t}s`);
+      if (pageErr) throw new Error("PAGE ERROR: " + pageErr.message);
+      if (!b) throw new Error(`--zoom ${selector}: nothing visible matches at t=${t}s`);
       out[t] = b;
     }
     return out;

@@ -75,7 +75,7 @@ export function mediaMix(DIR) {
       ...(c.fadeOut > 0 ? [`afade=t=out:st=${n6(Math.max(0, len - c.fadeOut))}:d=${n6(c.fadeOut)}`] : []),
       `volume=${c.gain}`, `adelay=${Math.round(c.start * 1000)}:all=1`, "asetpts=N/SR/TB"].join(",");
     if (c.slices) {   // Ported from HyperFrames audioMixer.js buildRampFilterComplex: constant-tempo slices, pitch kept
-      g.push(`[${k}:a]${fmt},asplit=${c.slices.length}${c.slices.map((_, j) => `[c${i}s${j}]`).join("")}`);
+      g.push(`[${k}:a:${c.stream ?? 0}]${fmt},asplit=${c.slices.length}${c.slices.map((_, j) => `[c${i}s${j}]`).join("")}`);
       c.slices.forEach(([a, b], j) => g.push(`[c${i}s${j}]atrim=start=${n6(c.in + a)}:end=${n6(c.in + b)},asetpts=PTS-STARTPTS,` +
         [...atempo((b - a) / c.step), "apad", "asetpts=N/SR/TB", `atrim=duration=${n6(c.step)}`].join(",") + `[c${i}t${j}]`));
       g.push(`${c.slices.map((_, j) => `[c${i}t${j}]`).join("")}concat=n=${c.slices.length}:v=0:a=1,${tail}[c${i}]`);

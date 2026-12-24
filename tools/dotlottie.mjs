@@ -19,19 +19,24 @@ export function readZip(buf) {
   let p = buf.readUInt32LE(e + 16);
   const out = new Map();
   for (let i = 0; i < n; i++) {
+    if (p < 0 || p + 46 > buf.length) throw new Error("corrupt zip central directory");
     if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("corrupt zip central directory");
     const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
     const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
+    if (p + 46 + nl + xl + cl > buf.length) throw new Error("corrupt zip central directory");
     const name = buf.toString("utf8", p + 46, p + 46 + nl);
     p += 46 + nl + xl + cl;
     if (name.endsWith("/")) continue;
     if (flags & 1) throw new Error(`${name}: encrypted entries are not supported`);
     if (csize === 0xffffffff || size === 0xffffffff) throw new Error("zip64 is not supported");
     if (/^([\\/]|[A-Za-z]:)|(^|[\\/])\.\.([\\/]|$)/.test(name)) throw new Error(`unsafe path in archive: ${name}`);
-    const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28), raw = buf.subarray(start, start + csize);
+    if (off + 30 > buf.length) throw new Error(`${name}: corrupt local header offset`);
+    const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28);
+    if (start < 0 || start + csize > buf.length) throw new Error(`${name}: corrupt entry bounds`);
+    const raw = buf.subarray(start, start + csize);
     let data;
     if (method === 0) data = Buffer.from(raw);
-    else if (method === 8) data = zlib.inflateRawSync(raw);
+    else if (method === 8) data = zlib.inflateRawSync(raw, { maxOutputLength: Math.max(size, 1) });
     else throw new Error(`${name}: compression method ${method} is not supported`);
     if (data.length !== size) throw new Error(`${name}: size mismatch`);
     out.set(name, data);

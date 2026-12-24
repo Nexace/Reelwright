@@ -14,6 +14,7 @@ export default async function slideshow({ args }) {
   for (const k of Object.keys(opts)) if (opts[k] === undefined) delete opts[k];
   const out = take("--out"), [folder, name] = args;
   if (!folder) { console.log(`usage: reelwright slideshow <folder> [name] [--seconds N] [--transition ${TRANSITIONS.slice(0, 4).join("|")}|…] [--tdur N] [--zoom N] [--clip-max N] [--size WxH] [--fit cover|contain] [--out <dir>]`); process.exit(1); }
+  if (!out && name !== undefined && (!name || /[\\/\0]/.test(name) || name === "." || name.includes("..") || path.isAbsolute(name))) { console.error(`invalid name "${name}": must not contain path separators, "..", or be an absolute path`); process.exit(1); }
   const dest = out ? path.resolve(out) : path.join("projects", name || path.basename(path.resolve(folder)).replace(/[^\w-]+/g, "-").toLowerCase() + "-slideshow");
   try {
     const r = buildSlideshow(folder, dest, opts);

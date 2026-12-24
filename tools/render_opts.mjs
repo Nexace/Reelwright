@@ -62,7 +62,7 @@ export function resolution(P, spec) {
     scale = W / w;
   } else throw new Error(`resolution "${spec}" is not one of ${Object.keys(PRESET_SIZE).join(", ")}, 2x or a number`);
   if (!(scale >= 1 && scale <= 4)) throw new Error("render scale is 1 to 4");
-  return { width: Math.round(w * scale), height: Math.round(h * scale), viewport: { width: w, height: h }, scale };
+  return { width: Math.max(2, Math.round((w * scale) / 2) * 2), height: Math.max(2, Math.round((h * scale) / 2) * 2), viewport: { width: w, height: h }, scale };
 }
 
 // the film's output pixels: layout size × the --resolution scale. What encode() downscales a supersampled capture to.
@@ -91,7 +91,7 @@ export function outputFromEnv(env = process.env) {
   const o = {}, n = (k) => (env[k] != null && env[k] !== "" ? Number(env[k]) : undefined);
   if (env.REELWRIGHT_QUALITY) o.quality = env.REELWRIGHT_QUALITY;
   if (env.REELWRIGHT_HARDWARE) o.hardware = env.REELWRIGHT_HARDWARE;   // auto | on | off (tools/hw_encode.mjs)
-  for (const [k, e] of [["crf", "CRF"], ["keyframeInterval", "KEYFRAME_INTERVAL"], ["vp9CpuUsed", "VP9_CPU_USED"]]) if (n("REELWRIGHT_" + e) !== undefined) o[k] = n("REELWRIGHT_" + e);
+  for (const [k, e] of [["crf", "CRF"], ["keyframeInterval", "KEYFRAME_INTERVAL"], ["vp9CpuUsed", "VP9_CPU_USED"]]) { const v = n("REELWRIGHT_" + e); if (v !== undefined && Number.isFinite(v)) o[k] = v; }
   for (const [k, e] of [["videoBitrate", "VIDEO_BITRATE"], ["maxBitrate", "MAX_BITRATE"], ["bufferSize", "BUFFER_SIZE"]]) if (env["REELWRIGHT_" + e]) o[k] = env["REELWRIGHT_" + e];
   return o;
 }

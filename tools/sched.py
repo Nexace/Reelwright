@@ -7,7 +7,12 @@ import json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import marks
 
 proj = sys.argv[1]
-P = json.load(open(os.path.join(proj, "project.json")))
+try:
+    P = json.load(open(os.path.join(proj, "project.json")))
+except FileNotFoundError:
+    sys.exit(f"sched: no project.json in {proj}")
+except json.JSONDecodeError as e:
+    sys.exit(f"sched: project.json in {proj} is not valid JSON ({e.msg})")
 if os.environ.get("REELWRIGHT_SIZE"):   # `reelwright ... --formats`: this format's frame size, e.g. 1080x1920
     P["width"], P["height"] = map(int, os.environ["REELWRIGHT_SIZE"].split("x"))
 lp = os.path.join(proj, "vo/lines.json")
@@ -45,6 +50,11 @@ else:
 
 t = P.get("lead", 0.8)
 vo = {}
+if "lines" not in P:
+    sys.exit(f"sched: project.json in {proj} has no \"lines\"")
+_missing = [ln["id"] for ln in P["lines"] if ln["id"] not in L or not L[ln["id"]].get("words")]
+if _missing:
+    sys.exit(f"sched: no voiceover timings for {', '.join(_missing)} in {os.path.relpath(lp, proj)}: run `reelwright audio` first")
 for ln in P["lines"]:
     lid = ln["id"]
     w = L[lid]["words"]

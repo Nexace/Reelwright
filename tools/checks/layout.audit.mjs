@@ -71,7 +71,7 @@ export async function audit(page, o = {}) {
 }
 
 const fromEnv = () => {
-  const num = (s) => (s || "").split(",").map(Number).filter((n) => Number.isFinite(n));
+  const num = (s) => (s || "").split(",").filter((x) => x.trim() !== "").map(Number).filter((n) => Number.isFinite(n));
   const r = num(process.env.REELWRIGHT_CHECK_RANGE);
   return { at: num(process.env.REELWRIGHT_CHECK_AT), range: r.length === 2 ? r : null, transitions: !!process.env.REELWRIGHT_CHECK_TRANSITIONS };
 };

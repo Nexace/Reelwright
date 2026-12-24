@@ -26,8 +26,9 @@ export default async function cmd({ args, ROOT }) {
   if (!name) done({ ok: false, command: null, args: [], exit: 2, error: "usage: reelwright json <command> [project] [args…]", did_you_mean: [] }, 2);
   if (!names.includes(name) && name !== "help") done({ ok: false, command: name, args: rest, exit: 2, error: `unknown command "${name}"`, did_you_mean: didYouMean(name, names) }, 2);
   const r = spawnSync(process.execPath, [path.join(ROOT, "bin", "reelwright.mjs"), name, ...rest], { encoding: "utf8", cwd: ROOT, maxBuffer: 1 << 28 });
-  const exit = r.status ?? 1, out = { ok: exit === 0, command: name, args: rest, exit, stdout: r.stdout, stderr: r.stderr };
-  try { out.data = JSON.parse(r.stdout); } catch { /* plain text output */ }
-  if (exit) out.error = (r.stderr.trim().split("\n").pop() || r.stdout.trim().split("\n").pop() || `exit ${exit}`).slice(0, 300);
+  const stdout = r.stdout || "", stderr = r.stderr || (r.error ? r.error.message : "");
+  const exit = r.error ? 1 : (r.status ?? 1), out = { ok: exit === 0, command: name, args: rest, exit, stdout, stderr };
+  try { out.data = JSON.parse(stdout); } catch { /* plain text output */ }
+  if (exit) out.error = (stderr.trim().split("\n").pop() || stdout.trim().split("\n").pop() || `exit ${exit}`).slice(0, 300);
   done(out, exit ? 1 : 0);
 }

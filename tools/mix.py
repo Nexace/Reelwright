@@ -168,7 +168,7 @@ tmp = os.path.join(proj, "mix.f32"); out.astype(np.float32).tofile(tmp)
 lufs = P.get("loudness", -14)
 try:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", tmp,
-                    "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11" + (("," + __import__("mixfx").limiter_filter(SR, **(P["limiter"] if isinstance(P["limiter"], dict) else {}))) if P.get("limiter") else ""), "-ar", str(SR), os.path.join(proj, "mix.wav")], check=True)
+                    "-af", f"loudnorm=I={lufs}:TP=-2.5:LRA=11" + (("," + __import__("mixfx").limiter_filter(SR, **(P["limiter"] if isinstance(P["limiter"], dict) else {}))) if P.get("limiter") else ""), "-ar", str(SR), os.path.join(proj, "mix.wav")], check=True)
 finally:
     if os.path.exists(tmp): os.remove(tmp)
 print(f"mix.wav: {DUR:.2f}s, {len(TL.get('VO') or {})} VO lines, {len(TL.get('cues', []))} SFX cues, {lufs} LUFS")

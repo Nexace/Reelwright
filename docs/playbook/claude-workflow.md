@@ -1,6 +1,9 @@
 ## Working with Claude: brief → script → stills → taste → preview → render
 
 The loop an agent (Claude Code, the desktop app, Codex, …) runs for a film. Each step is cheap until the last.
+`product-video` is the entry skill; load `reelwright-direction`, `reelwright-sound`, `reelwright-motion`,
+`reelwright-screen-demo`, `reelwright-launch-film` or `reelwright-delivery` for the step you are on
+([skill-references](skill-references.md)).
 
 1. **Brief.** Audience, length, voice or music-only, the one thing the viewer must remember, what must be shown.
    Write it at the top of `project.json` as `"brief"` (any text; nothing reads it but people and agents).

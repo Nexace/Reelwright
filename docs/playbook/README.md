@@ -13,7 +13,7 @@ the terminal; `node tools/selfcheck/docs-index.mjs` fails when a page here is mi
 - [prompting-data-maps](prompting-data-maps.md): ready-to-paste prompts for charts, numbers, tables and maps
 - [prompting-recreate-reference](prompting-recreate-reference.md): prompts for "make mine look like that" from a site, a screenshot or a film
 - [prompting-editing-existing](prompting-editing-existing.md): prompts for footage you already have: trim, captions, lower thirds, recut to a track
-- [skill-references](skill-references.md): the product-video skill split by topic, with the CLI and registry skills in short form
+- [skill-references](skill-references.md): the product-video skill split by topic, with the CLI, registry and six craft skills in short form
 - [skill-patch](skill-patch.md): the text appended to the shared skill file for the 0.3 commands
 
 ## Look: themes, grading, effects, formats
@@ -32,7 +32,7 @@ the terminal; `node tools/selfcheck/docs-index.mjs` fails when a page here is mi
 - [camera-time](camera-time.md): camera keys, `KIT.timeRemap`, `KIT.world`, `KIT.morph.handoff`, callouts and steps
 - [motion-deck](motion-deck.md): `reelwright deck`: 46 named moves, each with its KIT call
 - [shotcraft-lints](shotcraft-lints.md): sharp camera layer, velocity helpers, `reelwright arc`, aesthetic lints, `beatsync`, `verify-av`, `capture-trio`
-- [shader-transitions](shader-transitions.md): `KIT.shader`: 14 WebGL transitions
+- [shader-transitions](shader-transitions.md): `KIT.shader`: 26 WebGL transitions
 - [kit-components](kit-components.md): `KIT.components`: info strip, odometer, flash cut, ticker, clip card
 
 ## Text, media and time

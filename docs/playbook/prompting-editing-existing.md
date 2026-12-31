@@ -22,7 +22,7 @@ For a film with its own voiceover, `KIT.subtitles([...ids])` does it from the VO
 
 ```bash
 ./video.sh captions <name> caption-pill-karaoke    # needs timeline.json (run `info`); writes transcript.json and hf/blocks/<component>.html
-./video.sh catalog --tag caption-style              # the 15 caption styles
+./video.sh catalog --tag caption-style              # the 15 caption-style components (caption-texture needs --all; captions can feed 16)
 ```
 
 Check that the caption box stays out of the lower third: `node bin/reelwright.mjs check <name> --caption-zone`.

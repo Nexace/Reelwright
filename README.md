@@ -74,6 +74,29 @@ and a final hit on the bar the edit picks. <code>projects/reel</code>
 
 ---
 
+## What's new in 1.2
+
+1.2 is a bug-fix and craft release. `product-video` stays the entry skill. Six craft skills sit beside it, and
+`reelwright skills install` copies every skill folder, so all nine install with no new flags.
+
+- **Craft skills.** `reelwright-direction` (visual world, `stills/sheet.jpg` critique, anti-slop, `check` / `audit --contrast` / taste),
+  `reelwright-sound` (`KIT.cue` kinds, peak alignment, music beds, ducking, −14 LUFS, cue sheet via `info`),
+  `reelwright-motion` (seek-driven KIT, GSAP, Remotion, Rive, Lottie, anime, Three, Skia and GLSL; easing, shutter, seeded randomness),
+  `reelwright-screen-demo` (scripted `record.mjs` takes, mock writes, marks/taps/moves, `KIT.clip`, device frames, cursor, punch-ins),
+  `reelwright-launch-film` (0–3 s hook, story beats, copy, mute-first, 9:16 safe zones, `--formats`),
+  `reelwright-delivery` (encode defaults, GIF and extra formats, size caps, `qa` / `qa-strict`, `verify-av`, `beatsync`, `diff`, `review`, `ship`, `clean`).
+  `product-video` routes to them; [skill-references](docs/playbook/skill-references.md) lists all nine.
+  [AGENTS.md](AGENTS.md)
+- **Paths and input validation.** `new`, `slideshow` and `code --id` reject path traversal; Studio checks symlinks and `project.json` saves;
+  unknown `--renderer` and missing `--style` / `--lang` values fail instead of continuing.
+- **Processes and checks.** Headless Chromium is closed on error; `qa-strict` exits 1 when QA cannot run; Remotion template scenes no longer stack
+  vertically; `layout.audit` audits every sampled frame when run directly.
+- **Audio pipeline.** `mix.py` accepts cues past the end; `audio_fx` / `mixfx` no longer truncate a file used as both input and output;
+  `verify_av.py` handles audio `start_time`; `--json` works in `audio-report` and `beatsync`. Mix loudnorm true peak is `TP=-2.5`.
+- **Errors.** Missing `ffmpeg`, `frames/`, VO timings or `timeline.json` print a one-line error instead of a silent exit or a Python traceback.
+- **Checks.** `skill-docs` validates all 9 skills; `skills-install` asserts the six craft skills; `audit-fixes` holds 21 regression checks.
+  107 self-checks run in CI.
+
 ## What's new in 1.1
 
 1.1 brings Reelwright's own Remotion-style toolkit and a pass on animation quality. Of the 601 audited features,
@@ -236,7 +259,7 @@ see [Connectors](#connectors-optional)).
 | Film or theme from a URL | `reelwright from-url`, `reelwright theme-from` (`tools/from_url.mjs`, `tools/theme_from.mjs`) | Drafts a whole project (script, look, screenshots) or a theme from a page, by rules — no AI service, no key. |
 | Use Figma designs | **Figma REST API** (`tools/figma_export.py`) | Exports every screen frame in a section as PNG — make a film from designs before the app exists. |
 | Edit / animate | **HTML + CSS + JS "director"** (`film/film.js` + `tools/engine.js`) | The edit is code: `render(t)` draws the frame at time *t*. Built in: phone and browser mock-ups, a cursor that follows the recorded mouse, magnifier lens, counters, karaoke subtitles, words that appear as spoken. Camera shots (`tools/shots.js`, `shots2.js`), hand-drawn marks (`tools/doodle.js`, `doodle2.js`), charts, curves and equations (`tools/math.js`, `tex.js`, `plot2.js`, `math3d.js`), transitions, paths and the animation runtimes load on top. Plus anything CSS, SVG or 3D transforms can draw. |
-| Render | **Playwright** (headless Chrome) → JPEG frames (`tools/renderers/pvk.mjs`), or **HyperFrames** (vendored, `tools/renderers/hyperframes.mjs`); optionally **Remotion** | Deterministic, 60 fps, parallel pages. 16x9, 9x16, 1x1, 4x5 or 16x10 from one edit. See [Renderers](#renderers). |
+| Render | **Playwright** (headless Chrome) → PNG frames (`tools/renderers/pvk.mjs`), or **HyperFrames** (vendored, `tools/renderers/hyperframes.mjs`); optionally **Remotion** | Deterministic, 60 fps, parallel pages. 16x9, 9x16, 1x1, 4x5 or 16x10 from one edit. See [Renderers](#renderers). |
 | Voiceover | **edge-tts** — Microsoft neural voices, free, no account (`tools/vo.py`) | Natural voices (Andrew, Ava, Hindi Swara…) **with word timings**, so visuals land on exact words. |
 | Music | Any track (e.g. **Mixkit**, free licence) + beat-grid fit (`tools/beatgrid.py`), or a built-in original soundtrack: `chill`, `drive`, `house` or `hiphop` (the last three with a drop and a final hit) (`tools/music.py`) | Cuts land on the beat. The fit measures the real tempo from the drums — never trust a listed BPM. |
 | Sound effects | Synthesised in **numpy** (`tools/mix.py`) | Whooshes, taps, pops, risers, impacts, chimes — generated, no sample licences. Placed by `cue()` calls in the film. |
@@ -245,7 +268,7 @@ see [Connectors](#connectors-optional)).
 | QA | `tools/qa.py`, `tools/qa_page.mjs`, `tools/sheet.py` | Finds blank frames and jumpy cuts, then gates that fail the build: loudness, caption fit and contrast, flashing (photosensitivity), an "Illustrative data" label on numbers, and code that can't be seeked (plus the HyperFrames lint for hyperframes films); `WARN` checks that never fail, including a taste check (motion, balance, empty frames, contrast, pacing). Contact sheet of stills to review the whole film at a glance. |
 | Preview / edit | `reelwright preview` (scrubber), `embed` (one self-contained page), `studio` (local editor); the vendored HyperFrames player (`vendor/hf-player/`) | Look at the film without rendering it: `embed` plays offline from `file://` or as an artifact, `studio` edits the script, gaps and look. |
 
-Optional: a coding agent in this folder (Claude Code, Codex, Antigravity, OpenCode, …) does all of the above from plain English; its instructions are in [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it).
+Optional: a coding agent in this folder (Claude Code, Codex, Antigravity, OpenCode, …) does all of the above from plain English; its instructions are in [AGENTS.md](AGENTS.md) (`CLAUDE.md` imports it). The repo ships nine skills under `.claude/skills/`: `product-video` is the entry skill, with `reelwright-cli`, `reelwright-registry` and the six craft skills. `./video.sh skills install` copies them into Codex, OpenCode, Cursor, Antigravity and Claude Code.
 
 ---
 
@@ -449,8 +472,8 @@ line needs a translation; on-screen copy in `film.js` stays as written.
 | Command | What it does |
 |---|---|
 | `make "<brief>" [--name n] [--audience a] [--length s] [--voice\|--music-only] [--url u] [--folder f] [--yes]` | guided start, offline, no AI: routes the brief to `from-url`, `slideshow`, `promo`, `new` or `new --renderer hyperframes`, picks a theme with `theme-brief`, drafts the lines, prints the plan; `--yes` creates the project (never renders; [docs/playbook/make.md](docs/playbook/make.md)) |
-| `new <name> [--renderer hyperframes\|remotion]` | copy the example (or example-hf, or `templates/remotion`) into `projects/<name>` |
-| `new <name> --video <file> [--audio <file>]` | a HyperFrames project that plays your own media (a non-H.264 video is converted; `transcript.json` only when `whisper-cli` and `$WHISPER_MODEL` are set up, nothing is downloaded) |
+| `new <name> [--renderer hyperframes\|remotion] [--example <name>\|list] [--agents] [--skills]` | copy the example (or example-hf, or `templates/remotion`) into `projects/<name>`; `--example` starts from another project, `--agents` writes `AGENTS.md` and `CLAUDE.md`, `--skills` copies the repo's nine skills into the project |
+| `new <name> --video <file> [--audio <file>]` | a HyperFrames project that plays your own media (a non-H.264 video is converted; `transcript.json` only after `transcribe install` or when `whisper-cli` and `$WHISPER_MODEL` are set up, nothing is downloaded) |
 | `add [project] <name> [--font-dir <folder>] [--all-textures]` | a HyperFrames catalog component → `<project>/hf/blocks/<name>.html` (use with `KIT.block`), or a HyperFrames block → `<project>/hf/compositions/<name>.html` (use with `KIT.mount`; hyperframes films only); prints the title, duration, variables and usage line; a component with assets installs with them (`--font-dir` points at fonts the repo does not bundle, `--all-textures` generates every texture-mask-text texture) |
 | `add --list [tag]` | the supported blocks and components |
 | `record` | run `record.mjs` → the screen take (`clips/`) + `film/clip.js` |
@@ -482,7 +505,7 @@ line needs a translation; on-screen copy in `film.js` stays as written.
 | `marks [project]` | regenerate `marks.json` from the transcript: named markers from `project.json` `"marks"` (`{ "cta": "<line id>" }` or `{ line, word, nth }`) → `{ name: { t, dur } }`; `sched` bakes them for `KIT.mark` / `KIT.until` / `KIT.dur` ([docs/playbook/sound.md](docs/playbook/sound.md)) |
 | `lint [project] [--no-browser]` / `lint --components [name… \| --all]` | native lint beside the vendored one `qa` runs: upstream findings, native ports of 31 of the 44 skipped rules (the other 13 have no counterpart, each with its reason), coordinate drift, HDR; `--components` lints installed catalog components as fragments. Exit 1 on an upstream ERROR (docs/playbook/qa-lint.md) |
 | `slideshow <folder> [name] [--seconds 3] [--transition fade\|a,b,c] [--tdur 0.6] [--zoom 0.05] [--clip-max 8] [--size 1920x1080] [--fit cover\|contain] [--out <dir>]` | a folder of images and clips → a HyperFrames film at `projects/<name>`: one layer per slide, `KIT.transition` between neighbours, slow zoom on stills; also the studio's Slideshow tab |
-| `skills install [--apps codex,opencode,cursor,antigravity,claude] [--dry-run]` | copy this repo's agent skills into Codex, OpenCode, Cursor, Antigravity and Claude Code's global skill folders (with this repo's path), so those agents can make films from any folder; re-run after an update |
+| `skills install [--apps codex,opencode,cursor,antigravity,claude] [--dry-run]` | copy all nine agent skills (`product-video` installed as `reelwright`, plus `reelwright-cli`, `reelwright-registry` and the six craft skills) into Codex, OpenCode, Cursor, Antigravity and Claude Code's global skill folders (with this repo's path), so those agents can make films from any folder; re-run after an update |
 | `add-lottie [project] x.lottie [name]` | unpack a dotLottie archive into `assets/lottie/` (animations, themes, state machines, index.json) and print the `KIT.dotLottie` / `KIT.lottie` lines; `--inline [out.json] [--animation <id>]` writes one animation as plain Lottie JSON (images inlined) for `KIT.lottie` instead |
 | `audiofx <in> <out> --preset <name> \| --job <name> \| --profile <name>=0..1 \| --chain '<json>' \| --fx "<spec>"` | the audio FX rack (ffmpeg only, offline): 17 effects, 22 presets, 5 jobs, 5 one-knob profiles; `audiofx --list` shows them, `--print` shows the ffmpeg graph; in a build it is the `project.json` `fx` key ([docs/playbook/audio-fx.md](docs/playbook/audio-fx.md)) |
 | `measure <video> probe\|cuts\|frames [--json] [--threshold 0.3] [--at 1.5,4,9 \| --count 8] [--out <dir>]` | numbers about any mp4/mov/webm (ffprobe + ffmpeg, offline): size, fps, codecs, duration; scene-change times; jpg frames at times |
@@ -513,7 +536,7 @@ line needs a translation; on-screen copy in `film.js` stays as written.
 | `grade-compare <image\|video> [--at t] [--presets a,b,c \| grade \| effect \| all] [--intensity 0..1] [--cols n] [--out file.png]` | one picture or video frame through the HyperFrames colour-grading presets (the ones `KIT.grade` takes), side by side, one labelled PNG |
 | `json <command> [project] [args…]` | run any command and print ONE JSON envelope (`ok`, `command`, `args`, `exit`, `stdout`, `stderr`, `data?`, `_meta`); `--json` on any command does the same; exit 0 ok, 1 failed, 2 usage with `did_you_mean` |
 | `lottie <file.lottie> [out.json] [--animation <id>]` | deprecated alias of `add-lottie --inline` (same arguments, same output) |
-| `narrate providers \| speak "<text>" [--provider say] [--voice V] [--rate 1] [--yes] \| check <wav> "<text>" [--max-wer 0.1]` | narration providers beside edge-tts (say, piper, kokoro, openai, gemini, elevenlabs; the cloud ones need `--yes` and a key); takes are cached by hash; `check` transcribes a take with `whisper-cli` |
+| `narrate providers \| speak "<text>" [--provider say] [--voice V] [--rate 1] [--yes] \| check <wav> "<text>" [--max-wer 0.1]` | narration providers beside edge-tts (say, piper, kokoro, openai, gemini, elevenlabs; the cloud ones need `--yes` and a key); takes are cached by hash; `check` transcribes a take with faster-whisper after `transcribe install`, else `whisper-cli` |
 | `preflight [project] [--json]` | before a render: the disk the frames need, the disk that is free, and whether it fits with 10% to spare; exit 1 if not |
 | `promo <name\|path> ["Title"]` | start a film from the Ink Press promo template: 36 s, 10 shots on the energy arc, music only; then edit `hf/content.js` ([docs/recipes/ink-press-promo.md](docs/recipes/ink-press-promo.md)) |
 | `props <project> check [file.json \| '{...}']` / `schema [--write]` / `merge <file.json \| '{...}'>` | per-run props against `props.schema.json` (or the project's variables); any command takes `--props '{...}'` / `--props-file f.json` ([docs/playbook/codecs.md](docs/playbook/codecs.md)) |
@@ -637,6 +660,7 @@ HyperFrames' own cloud rendering (AWS Lambda) isn't used: it's paid.
 ```
 bin/reelwright.mjs          every build step (video.sh is a wrapper for it); loads the plug-in commands
 bin/pvk                     video.sh from any folder (adds Homebrew's ffmpeg to PATH)
+.claude/skills/             nine agent skills: product-video (entry), reelwright-cli, reelwright-registry, and the six craft skills
 setup.mjs, setup.sh         one-time setup
 tools/                      shared — you rarely edit these
   engine.js, kit.css        the director engine (timing helpers, phone, clip player, subtitles, SFX cues)

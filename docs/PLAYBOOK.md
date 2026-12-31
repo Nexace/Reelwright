@@ -22,7 +22,7 @@ The first half is craft (story, picture, sound, process, engine rules, layouts, 
 - [Working with Claude](#working-with-claude-brief--script--stills--taste--preview--render)
 - [Themes](#themes-themescss-style-theme-check-theme-gallery)
 - [Theme from a brief](#theme-from-a-brief-reelwright-theme-brief)
-- [Animation runtimes](#animation-runtimes-kitgsap-kitlottie-kitanime-kitthree-toolsruntimesjs)
+- [Animation runtimes](#animation-runtimes-kitgsap-kitlottie-kitanime-kitthree-kitrive-kitskia-toolsruntimesjs)
 - [More motion: paths, transitions, camera, rates](#more-motion-paths-transitions-camera-rates-toolspathjs-transitionsjs-shots2js-motionjs)
 - [Shader transitions](#shader-transitions-kitshader-toolsshadersjs)
 - [Doodle depth](#doodle-depth-kitdoodle-pen-strokes-score-letters-toolsdoodle2js)
@@ -327,6 +327,9 @@ projects/math-hf is the worked example.
 ## Working with Claude (brief → script → stills → taste → preview → render)
 
 The loop an agent (Claude Code, the desktop app, Codex, …) runs for a film. Each step is cheap until the last.
+`product-video` is the entry skill; load `reelwright-direction`, `reelwright-sound`, `reelwright-motion`,
+`reelwright-screen-demo`, `reelwright-launch-film` or `reelwright-delivery` for the step you are on
+([skill-references](playbook/skill-references.md)).
 
 1. **Brief.** Audience, length, voice or music-only, the one thing the viewer must remember, what must be shown.
    Write it at the top of `project.json` as `"brief"` (any text; nothing reads it but people and agents).
@@ -431,7 +434,7 @@ The result is a starting point on the `clean` or `dark-tech` base, like `theme-f
 Use it when none of the bundled themes fits the product. Only 17 of the 74 pairings use two bundled fonts; the rest
 get a stand-in, which the printout names. `node tools/selfcheck/theme-brief.mjs` checks it.
 
-## Animation runtimes (`KIT.gsap`, `KIT.lottie`, `KIT.anime`, `KIT.three`, tools/runtimes.js)
+## Animation runtimes (`KIT.gsap`, `KIT.lottie`, `KIT.anime`, `KIT.three`, `KIT.rive`, `KIT.skia`, tools/runtimes.js)
 
 The libraries are bundled in `vendor/` and driven by `tools/runtimes.js`. The KIT helpers (`KIT.keys`, `KIT.easing`, layouts) still cover most
 films; reach for a runtime for label-based choreography over many elements, SVG/text plugins, an After Effects export, or 3D.
@@ -629,9 +632,11 @@ Not checked by eye beyond the demo's stills: the look of `explode`, the `dof` ba
 
 ## Shader transitions (`KIT.shader`, tools/shaders.js)
 
-HyperFrames' 14 WebGL transitions between two scenes: `domain-warp`, `ridged-burn`, `whip-pan`, `sdf-iris`,
+26 WebGL transitions between two scenes. HyperFrames' 14: `domain-warp`, `ridged-burn`, `whip-pan`, `sdf-iris`,
 `ripple-waves`, `gravitational-lens`, `cinematic-zoom`, `chromatic-split`, `glitch`, `swirl-vortex`,
-`thermal-distortion`, `flash-through-white`, `cross-warp-morph`, `light-leak`. Both renderers, same pixels on every
+`thermal-distortion`, `flash-through-white`, `cross-warp-morph`, `light-leak`. Remotion's 12 HTML-in-canvas
+presentations: `blur-slide`, `book-flip`, `cross-zoom`, `crosswarp`, `dissolve`, `dreamy-zoom`, `film-burn`,
+`linear-blur`, `ripple`, `swap`, `zoom-blur`, `zoom-in-out`. Both renderers, same pixels on every
 machine (the shaders run on SwiftShader). Use one where a scene change is the moment (the reveal, the turn), not
 between every scene: a cut or a crossfade is still the default.
 
@@ -848,7 +853,7 @@ Opt-in, per project:
 
 | renderer | how |
 |---|---|
-| pvk | each output frame f is the average of `samples` renders of `render(t)` at `t = f/FPS + (i/samples − 0.5) · shutter/360/FPS` (clamped at 0), averaged with ffmpeg `tmix` (premultiplied when `output.alpha`). The frame cache is skipped, and a render costs about `samples` times as long |
+| pvk | each output frame f is the average of `samples` renders of `render(t)` at `t = f/FPS + (i/samples − 0.5) · shutter/360/FPS` (clamped at 0), averaged in linear light (`tools/motion-blur.mjs`; `{ "linear": false }` keeps the older `tmix` path). The frame cache is skipped, and a render costs about `samples` times as long |
 | hyperframes | the producer's own sub-frame blur: `motionBlur: {shutterAngle, samplesPerFrame}` is passed in the render request and seeks `window.__hf.seek(t)` at the sub-times, so it works on `render(t)` films. Costs about `samples` times as long |
 
 Blur is centred on the frame time (a 180° shutter smears ±¼ frame). Use it for fast pans, wipes and sliding cards;
@@ -1371,7 +1376,7 @@ One line each; the page is the detail. The same list is in [docs/playbook/README
 - [prompting-data-maps](playbook/prompting-data-maps.md): ready-to-paste prompts for charts, numbers, tables and maps
 - [prompting-recreate-reference](playbook/prompting-recreate-reference.md): prompts for "make mine look like that" from a site, a screenshot or a film
 - [prompting-editing-existing](playbook/prompting-editing-existing.md): prompts for footage you already have: trim, captions, lower thirds, recut to a track
-- [skill-references](playbook/skill-references.md): the product-video skill split by topic, with the CLI and registry skills in short form
+- [skill-references](playbook/skill-references.md): the product-video skill split by topic, with the CLI, registry and six craft skills in short form
 - [skill-patch](playbook/skill-patch.md): the text appended to the shared skill file for the 0.3 commands
 
 ### Look: themes, grading, effects, formats
@@ -1390,7 +1395,7 @@ One line each; the page is the detail. The same list is in [docs/playbook/README
 - [camera-time](playbook/camera-time.md): camera keys, `KIT.timeRemap`, `KIT.world`, `KIT.morph.handoff`, callouts and steps
 - [motion-deck](playbook/motion-deck.md): `reelwright deck`: 46 named moves, each with its KIT call
 - [shotcraft-lints](playbook/shotcraft-lints.md): sharp camera layer, velocity helpers, `reelwright arc`, aesthetic lints, `beatsync`, `verify-av`, `capture-trio`
-- [shader-transitions](playbook/shader-transitions.md): `KIT.shader`: 14 WebGL transitions
+- [shader-transitions](playbook/shader-transitions.md): `KIT.shader`: 26 WebGL transitions
 - [kit-components](playbook/kit-components.md): `KIT.components`: info strip, odometer, flash cut, ticker, clip card
 
 ### Text, media and time
@@ -1412,7 +1417,7 @@ One line each; the page is the detail. The same list is in [docs/playbook/README
 - [d3](playbook/d3.md): d3 scales, shapes and delaunay as pure functions of t
 - [manim](playbook/manim.md): optional Manim scenes (`reelwright manim`, `KIT.manim`)
 - [manim-native](playbook/manim-native.md): 18 Manim features as plain KIT calls, with `manim-lint`
-- [runtimes](playbook/runtimes.md): GSAP, Lottie, anime.js, Three.js and CSS/WAAPI driven by seeking
+- [runtimes](playbook/runtimes.md): GSAP, Lottie, anime.js, Three.js, Rive, Skia and CSS/WAAPI driven by seeking
 - [lottie](playbook/lottie.md): Lottie rules and dotLottie: `KIT.lottie`, `KIT.dotLottie`, `add-lottie` (and `--inline`)
 - [blocks](playbook/blocks.md): HyperFrames blocks: `reelwright add`, `KIT.mount`, `KIT.block`
 - [nested-compositions](playbook/nested-compositions.md): `KIT.mount`: a HyperFrames composition as one timed layer

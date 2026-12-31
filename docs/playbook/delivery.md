@@ -46,8 +46,8 @@ audio and `narrate check` hears a take back with it; `REELWRIGHT_TTS_VENV` and `
 
 `tools/motion-blur.mjs`: `linearBlurFilter(samples, { alpha })` and `averageFrames(pattern, samples, out)` decode sRGB to linear at 16 bit, average there, encode back. A white box over black averages to 186, not the 127 the gamma-space `tmix`
 gives (proved by `delivery.mjs`); with alpha the colour is premultiplied in linear light. `blurSpec(P, flag)` reads `project.json motionBlur` or `--blur auto|N` (`auto` = shutter 180, 8 samples, linear).
-**It is not wired into the renderer yet**: pvk.mjs and bin/reelwright.mjs are shared files; the patch is in the P5 report.
+pvk averages the sub-frames in linear light by default (`{ "linear": false }` keeps the older `tmix` path); `--blur auto|N` on `frames` turns it on for one run.
 
 ## Formats
 
-`tools/formats.mjs`: `sizeOf` / `parseFormats` take the five named shapes and any `WxH` with both sides even (H.264) and 16 to 8192. The encodes of `tools/renderers/pvk.mjs` are proved for mp4 (a 1200x628 frame stays 1200x628), gif, webm (VP9), apng, and alpha webm / apng / gif keep a transparent corner. **Not wired into `--formats` yet**: it is a shared patch in the P5 report.
+`tools/formats.mjs`: `sizeOf` / `parseFormats` take the five named shapes and any `WxH` with both sides even (H.264) and 16 to 8192. `--formats` on `film`, `all`, `stills`, `frames`, `encode` or `qa` builds those sizes from one edit. The encodes of `tools/renderers/pvk.mjs` are proved for mp4 (a 1200x628 frame stays 1200x628), gif, webm (VP9), apng, and alpha webm / apng / gif keep a transparent corner.

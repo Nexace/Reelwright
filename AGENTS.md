@@ -1,7 +1,10 @@
 # Reelwright — instructions for coding agents (Claude Code, Codex, Antigravity, OpenCode, …)
 
 This repo makes product videos from code. Read README.md (pipeline, commands) and docs/PLAYBOOK.md (craft
-rules) before starting a film.
+rules) before starting a film. `product-video` is the entry skill. Load the craft skill for the step you are on:
+`reelwright-direction`, `reelwright-sound`, `reelwright-motion`, `reelwright-screen-demo`, `reelwright-launch-film`,
+`reelwright-delivery`. `reelwright-cli` and `reelwright-registry` cover commands and the catalog.
+`reelwright skills install` copies all nine.
 Commands below use `./video.sh`; on Windows (or anywhere) the same is `node bin/reelwright.mjs`. A fresh machine
 or container needs `./setup.sh` (Windows: `node setup.mjs`) first; the voiceover step needs internet access.
 
@@ -17,6 +20,8 @@ or container needs `./setup.sh` (Windows: `node setup.mjs`) first; the voiceover
    project.json); `./video.sh remix <name>` shows alternatives. From a site: `./video.sh from-url <url> <name>`.
    Craft beyond the layouts is in the PLAYBOOK: `KIT.shot.*` camera moves, `KIT.doodle.*` hand-drawn marks (theme
    `doodle`), `KIT.math.*` charts, curves and equations, and `KIT.easing` / `KIT.spring` / `KIT.keys` for motion.
+   For a focused pass, load `reelwright-direction` (look), `reelwright-screen-demo` (takes), `reelwright-launch-film`
+   (story and formats), `reelwright-motion`, `reelwright-sound` or `reelwright-delivery`.
 3. Iterate with `./video.sh sched <name>` + `./video.sh stills <name>`; read `stills/sheet.jpg` yourself
    before showing anything. (`./video.sh preview <name>` is a live scrubber for the user.)
 4. `./video.sh all <name>` (or `audio` / `film` for partial rebuilds). Run in the background — renders take

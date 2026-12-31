@@ -9,3 +9,5 @@ docs/playbook/skill-references.md maps each topic (film, captions, overlays, mot
 ```
 
 Also add three rows to `docs/recipes/README.md`'s table (shared index): `pr-to-video.md`, `lyric-video.md`, `faceless-explainer.md`.
+
+1.2 added a **Craft skills** routing section to `product-video` and six craft skills (`reelwright-direction`, `reelwright-sound`, `reelwright-motion`, `reelwright-screen-demo`, `reelwright-launch-film`, `reelwright-delivery`). `docs/playbook/skill-references.md` lists them.
